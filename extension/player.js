@@ -34,6 +34,7 @@ function tell(text) {
 }
 
 function openPlayer(chart) {
+  stopSound();
   if (panel.hidden) {
     const focused = document.activeElement;
     // With nothing focused, going back to the chart keeps the student's place.
@@ -50,6 +51,7 @@ function openPlayer(chart) {
 function closePlayer() {
   if (panel.hidden) return;
   hush();
+  stopSound();
   const focusWasOurs = panel.contains(document.activeElement);
   panel.hidden = true;
   // Don't pull the focus back if the student has already moved somewhere else.
@@ -68,12 +70,40 @@ async function startPlayer(data, warning = "") {
   player.warning = warning;
   const hint = hintGiven ? "" : ` ${HINT}`;
   hintGiven = true;
-  await tell(`${warning}${data.summary}${hint}`);
+  const finished = await tell(`${warning}${data.summary}${hint}`);
+  // Play it once the summary is done, unless the student did something else first.
+  if (finished && player.data === data) playChart();
+}
+
+async function playChart() {
+  const { data } = player;
+  if (!data) return;
+  hush(); // talking over the tones would hide them
+  if (!(await soundReady())) {
+    tell("Press Space to hear the chart.");
+    return;
+  }
+  if (player.data !== data) return; // closed while we waited
+  playSeries(
+    data.chart,
+    data.chart.series.map((_, i) => i),
+  );
+}
+
+function playOrPause() {
+  if (isPaused()) resumeSound();
+  else if (isPlaying()) pauseSound();
+  else playChart();
 }
 
 const KEYS = {
-  s: () => player.data && tell(player.warning + player.data.summary),
+  " ": playOrPause,
+  s: () => {
+    stopSound();
+    if (player.data) tell(player.warning + player.data.summary);
+  },
   v: () => {
+    stopSound();
     setBrowserVoice(!voiceSettings.useBrowserVoice);
     tell(voiceSettings.useBrowserVoice ? "Browser voice on." : "Screen reader voice on.");
   },
