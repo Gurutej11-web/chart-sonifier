@@ -1,0 +1,303 @@
+{
+ "ef4885726adb64f0b395853cbd037e6e37ca759b82f60cf802b5e41ed4ffbec5": {
+  "file": "bar_fundraiser.png",
+  "size": [
+   840,
+   540
+  ],
+  "chart": {
+   "chart_type": "bar",
+   "title": "School fundraiser by grade",
+   "x_label": "Grade",
+   "y_label": "Money raised ($)",
+   "y_unit": "$",
+   "series": [
+    {
+     "name": "",
+     "points": [
+      {
+       "x": "Grade 9",
+       "y": 1200
+      },
+      {
+       "x": "Grade 10",
+       "y": 1850
+      },
+      {
+       "x": "Grade 11",
+       "y": 1500
+      },
+      {
+       "x": "Grade 12",
+       "y": 2400
+      }
+     ]
+    }
+   ],
+   "confidence": "high",
+   "notes": ""
+  }
+ },
+ "fad01caa5d659555e2533222dab8b66a2305cc989f471c3b171c51191154c7ab": {
+  "file": "grouped_bar_energy.png",
+  "size": [
+   840,
+   540
+  ],
+  "chart": {
+   "chart_type": "bar",
+   "title": "Electricity by source",
+   "x_label": "Year",
+   "y_label": "Share of electricity (%)",
+   "y_unit": "%",
+   "series": [
+    {
+     "name": "Solar",
+     "points": [
+      {
+       "x": "2021",
+       "y": 8
+      },
+      {
+       "x": "2022",
+       "y": 11
+      },
+      {
+       "x": "2023",
+       "y": 15
+      },
+      {
+       "x": "2024",
+       "y": 20
+      }
+     ]
+    },
+    {
+     "name": "Coal",
+     "points": [
+      {
+       "x": "2021",
+       "y": 30
+      },
+      {
+       "x": "2022",
+       "y": 27
+      },
+      {
+       "x": "2023",
+       "y": 21
+      },
+      {
+       "x": "2024",
+       "y": 16
+      }
+     ]
+    }
+   ],
+   "confidence": "high",
+   "notes": ""
+  }
+ },
+ "12a37e66dc9e3959d6daf47b54d4351b1577d43793d27486cfe1060f2d1a6321": {
+  "file": "line_temperature.png",
+  "size": [
+   840,
+   540
+  ],
+  "chart": {
+   "chart_type": "line",
+   "title": "Monthly temperature in Austin",
+   "x_label": "Month",
+   "y_label": "Average high (°F)",
+   "y_unit": "°F",
+   "series": [
+    {
+     "name": "",
+     "points": [
+      {
+       "x": "Jan",
+       "y": 62
+      },
+      {
+       "x": "Feb",
+       "y": 66
+      },
+      {
+       "x": "Mar",
+       "y": 73
+      },
+      {
+       "x": "Apr",
+       "y": 80
+      },
+      {
+       "x": "May",
+       "y": 87
+      },
+      {
+       "x": "Jun",
+       "y": 92
+      },
+      {
+       "x": "Jul",
+       "y": 96
+      },
+      {
+       "x": "Aug",
+       "y": 97
+      },
+      {
+       "x": "Sep",
+       "y": 91
+      },
+      {
+       "x": "Oct",
+       "y": 82
+      },
+      {
+       "x": "Nov",
+       "y": 71
+      },
+      {
+       "x": "Dec",
+       "y": 64
+      }
+     ]
+    }
+   ],
+   "confidence": "high",
+   "notes": ""
+  }
+ },
+ "bf1d499e60aa5cbabd00f0cd7cd28592a3d94039c88401e227622d1b70a50594": {
+  "file": "multi_line_plants.png",
+  "size": [
+   840,
+   540
+  ],
+  "chart": {
+   "chart_type": "line",
+   "title": "Plant height in sun and shade",
+   "x_label": "Day",
+   "y_label": "Height (cm)",
+   "y_unit": "cm",
+   "series": [
+    {
+     "name": "Sun",
+     "points": [
+      {
+       "x": 0,
+       "y": 2
+      },
+      {
+       "x": 5,
+       "y": 5
+      },
+      {
+       "x": 10,
+       "y": 9
+      },
+      {
+       "x": 15,
+       "y": 14
+      },
+      {
+       "x": 20,
+       "y": 18
+      },
+      {
+       "x": 25,
+       "y": 21
+      }
+     ]
+    },
+    {
+     "name": "Shade",
+     "points": [
+      {
+       "x": 0,
+       "y": 2
+      },
+      {
+       "x": 5,
+       "y": 3
+      },
+      {
+       "x": 10,
+       "y": 5
+      },
+      {
+       "x": 15,
+       "y": 6
+      },
+      {
+       "x": 20,
+       "y": 8
+      },
+      {
+       "x": 25,
+       "y": 9
+      }
+     ]
+    }
+   ],
+   "confidence": "high",
+   "notes": ""
+  }
+ },
+ "2979fcae4f78cf84638075336d0410d51cdda51cacff4bac0fffb766638a097f": {
+  "file": "scatter_study.png",
+  "size": [
+   840,
+   540
+  ],
+  "chart": {
+   "chart_type": "scatter",
+   "title": "Study time and test score",
+   "x_label": "Hours studied",
+   "y_label": "Test score (%)",
+   "y_unit": "%",
+   "series": [
+    {
+     "name": "",
+     "points": [
+      {
+       "x": 1,
+       "y": 55
+      },
+      {
+       "x": 2,
+       "y": 61
+      },
+      {
+       "x": 3,
+       "y": 60
+      },
+      {
+       "x": 4,
+       "y": 72
+      },
+      {
+       "x": 5,
+       "y": 75
+      },
+      {
+       "x": 6,
+       "y": 83
+      },
+      {
+       "x": 7,
+       "y": 85
+      },
+      {
+       "x": 8,
+       "y": 94
+      }
+     ]
+    }
+   ],
+   "confidence": "high",
+   "notes": ""
+  }
+ }
+}

@@ -1,15 +1,18 @@
 import asyncio
 import base64
+import io
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 import app as server
 from classify import Guess
 from extract import ExtractError, NotAChart, ServiceBusy
 from limits import Cache, RateLimit
+from saved import find_saved
 from schema import ChartData
 
 CHARTS = Path(__file__).parents[2] / "test_charts"
@@ -22,6 +25,7 @@ client = TestClient(server.app)
 @pytest.fixture(autouse=True)
 def fresh_limits(monkeypatch):
     monkeypatch.setattr(server, "cache", Cache())
+    monkeypatch.setattr(server, "find_saved", lambda image: None)
     monkeypatch.setattr(server, "rate_limit", RateLimit(per_minute=5, per_day=100))
 
 
@@ -243,3 +247,15 @@ def test_ask():
 @pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "a" * 301}, {"question": "hi", "series": -1}])
 def test_ask_refuses_bad_requests(body):
     assert ask(**body).status_code == 400
+
+
+def test_sample_charts_use_saved_readings(gemini, monkeypatch):
+    monkeypatch.setattr(server, "find_saved", find_saved)
+    gemini(ServiceBusy())
+    # Saved again as another file, the way the browser sends it. Same pixels.
+    copy = io.BytesIO()
+    Image.open(io.BytesIO(PNG)).convert("RGBA").save(copy, "PNG", compress_level=1)
+    assert copy.getvalue() != PNG
+    response = upload(copy.getvalue())
+    assert response.json()["chart"]["title"] == CHART.title
+    assert gemini.calls == []

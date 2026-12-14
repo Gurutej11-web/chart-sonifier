@@ -131,6 +131,11 @@ you that.
 - It can miss charts that are JPEGs from another website with no description. Right-click
   the picture and choose **Listen to this chart** instead.
 - If it has to take a screenshot, it only gets the part of the chart that's on screen.
+- A free Gemini key only allows a few charts a day (20 on the main model when I tested it).
+  Two backup models take over after that, and the last one always comes with a spoken
+  warning, because it misread a crowded chart in my tests.
+- The first three charts on the demo page use Gemini readings that were saved earlier, so
+  trying them doesn't use up the limit. Every other chart is read live.
 - Pie charts play as separate notes, one per slice. Maps and diagrams aren't supported.
 
 ## Put the backend online

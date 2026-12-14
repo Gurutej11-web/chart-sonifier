@@ -34,6 +34,7 @@ from extract import (
 from fetch import BadAddress, DownloadFailed, decode_data_url, download_image
 from limits import Cache, DailyLimit, TooManyRequests, image_key, rate_limit_from_env
 from qa import answer_question
+from saved import find_saved
 from schema import ChartData
 
 app = FastAPI(title="Chart Sonifier")
@@ -131,6 +132,9 @@ async def find_chart(image: bytes, request: Request) -> ChartData:
         raise NotAChart()
     if known:
         return known
+    saved = await asyncio.to_thread(find_saved, image)
+    if saved:
+        return saved
 
     # Our own classifier looks first. It's free, so it can save a Gemini call.
     guess = await asyncio.to_thread(classify, image)
