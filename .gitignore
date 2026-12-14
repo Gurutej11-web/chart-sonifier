@@ -13,3 +13,6 @@ __pycache__/
 training/data/
 
 .DS_Store
+
+# local editor and tool settings
+.claude/

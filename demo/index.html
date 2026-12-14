@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading graphs: a practice worksheet</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Reading graphs: a practice worksheet</h1>
+    <p>Five charts, the way they show up on real websites: some are pictures, one is drawn
+      on a canvas, and one is an SVG. Some have poor or missing alt text on purpose. All of
+      the data is made up.</p>
+
+    <section>
+      <h2>1. Temperature through the year</h2>
+      <p>When is the hottest month? How fast does it cool down after that?</p>
+      <img src="../test_charts/line_temperature.png" alt="line graph" width="700" height="450">
+    </section>
+
+    <section>
+      <h2>2. School fundraiser</h2>
+      <p>Which grade raised the most money? Which raised the least?</p>
+      <!-- No alt text at all, which is common. -->
+      <img src="../test_charts/bar_fundraiser.png" width="700" height="450">
+    </section>
+
+    <section>
+      <h2>3. Plants in sun and shade</h2>
+      <p>Both plants start at the same height. What happens next?</p>
+      <canvas id="plants" width="1400" height="900"></canvas>
+    </section>
+
+    <section>
+      <h2>4. Studying and test scores</h2>
+      <p>Do students who study longer score higher?</p>
+      <svg id="study" viewBox="0 0 700 450" role="img" aria-label="Scatter plot"></svg>
+    </section>
+
+    <section>
+      <h2>5. Where electricity comes from</h2>
+      <p>In which year did solar pass coal?</p>
+      <figure>
+        <img src="../test_charts/grouped_bar_energy.png" alt="" width="700" height="450">
+        <figcaption>Electricity by source, 2021 to 2024</figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>Not a chart</h2>
+      <p>This picture is here to check that it doesn't get a Listen button.</p>
+      <img id="sunset-picture" alt="A painted sunset" width="700" height="300">
+    </section>
+  </main>
+  <script src="charts.js"></script>
+</body>
+</html>
