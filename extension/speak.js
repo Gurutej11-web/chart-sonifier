@@ -4,15 +4,6 @@
 //     speed they're used to.
 //   - With the browser's built-in voice, for anyone without a screen reader.
 
-const voiceSettings = { useBrowserVoice: false };
-
-chrome.storage?.sync.get(voiceSettings).then((saved) => Object.assign(voiceSettings, saved));
-
-function setBrowserVoice(on) {
-  voiceSettings.useBrowserVoice = on;
-  chrome.storage?.sync.set({ useBrowserVoice: on });
-}
-
 const liveRegion = document.createElement("div");
 liveRegion.className = "chart-sonifier-live";
 // "assertive" drops the old message when a new one comes, so holding an arrow key
@@ -42,7 +33,7 @@ async function speak(text, delay = 60) {
   await wait(delay);
   if (turn !== speechTurn) return false;
 
-  if (voiceSettings.useBrowserVoice) {
+  if (settings.useBrowserVoice) {
     await speakWithBrowser(text, turn);
   } else {
     liveRegion.textContent = text;
@@ -66,11 +57,12 @@ async function speakWithBrowser(text, turn) {
     await new Promise((resolve) => {
       const speech = new SpeechSynthesisUtterance(sentence);
       speech.lang = "en-US";
+      speech.rate = settings.voiceSpeed;
       speech.onend = resolve;
       speech.onerror = resolve;
       speechSynthesis.speak(speech);
       // Chrome sometimes never reports the end, so don't wait forever.
-      setTimeout(resolve, speakingTime(sentence) * 2 + 2000);
+      setTimeout(resolve, (speakingTime(sentence) / settings.voiceSpeed) * 2 + 2000);
     });
   }
 }

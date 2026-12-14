@@ -1,8 +1,9 @@
 // The service worker. It has the permissions a page script doesn't, so it talks
 // to the backend and handles the right-click menu and the keyboard shortcut.
 
-const CONTENT_FILES = ["find.js", "capture.js", "speak.js", "sonify.js", "player.js", "content.js"];
-const BACKEND = "http://localhost:8000";
+importScripts("settings.js");
+
+const CONTENT_FILES = ["settings.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "content.js"];
 
 // Send a message to the page. Tabs that were already open when the extension was
 // installed don't have our scripts yet, so add them first if nobody answers.
@@ -110,9 +111,10 @@ const TRIES = 3;
 const TOO_SLOW = "The chart reader is taking too long. Try again in a minute.";
 
 async function readChart(dataUrl) {
+  await settingsLoaded;
   for (let i = 0; i < TRIES; i++) {
     try {
-      const response = await fetch(`${BACKEND}/extract`, {
+      const response = await fetch(`${settings.server}/extract`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ data_url: dataUrl }),

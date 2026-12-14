@@ -56,13 +56,22 @@ def test_upload_returns_chart_stats_and_summary(gemini):
     response = upload()
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"chart", "stats", "intro", "summary", "spoken_points"}
+    assert set(body) == {
+        "chart",
+        "stats",
+        "intro",
+        "summary",
+        "short_summary",
+        "spoken_points",
+    }
     assert body["chart"]["title"] == "School fundraiser by grade"
     assert body["stats"][0]["max"] == {"x": "Grade 12", "y": 2400, "also_at": []}
     assert body["stats"][0]["change_pct"] == 100.0
     assert "2,400 dollars" in body["summary"]
     assert body["intro"].startswith("Bar chart titled School fundraiser by grade")
     assert "2,400" not in body["intro"]
+    assert "2,400 dollars" in body["short_summary"]
+    assert "It starts" in body["summary"] and "It starts" not in body["short_summary"]
     assert body["spoken_points"][0][0] == "Grade 9: 1,200 dollars"
 
 
@@ -196,3 +205,4 @@ def test_summary_starts_with_the_intro_even_with_a_warning(gemini):
     body = upload().json()
     assert body["intro"].startswith("This chart was hard to read")
     assert body["summary"].startswith(body["intro"] + " ")
+    assert body["short_summary"].startswith(body["intro"] + " ")

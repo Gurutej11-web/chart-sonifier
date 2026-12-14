@@ -1,8 +1,13 @@
 // Turns chart data into sound. Higher value = higher pitch, and left to right on
 // the chart = left ear to right ear.
 
-const LOWEST_NOTE = 48; // C3, in MIDI note numbers, where 1 is a piano key
-const HIGHEST_NOTE = 84; // C6, three octaves up
+// Lowest and highest notes, as MIDI note numbers, where 1 is one piano key and 12
+// is an octave. All three start at C3, because laptops can't play much lower.
+const PITCH_RANGES = {
+  narrow: [48, 72], // two octaves
+  normal: [48, 84], // three
+  wide: [48, 96], // four
+};
 const SECONDS_PER_POINT = 0.18;
 const LONGEST_SERIES = 5; // seconds
 // Four bars at full speed would be over in under a second, so short charts are
@@ -32,9 +37,10 @@ function valueRange(chart) {
 // Whole piano notes rather than exact frequencies, because steps between notes
 // are easier to hear.
 function noteFor(value, { low, high }) {
-  if (high === low) return (LOWEST_NOTE + HIGHEST_NOTE) / 2;
+  const [lowest, highest] = PITCH_RANGES[settings.pitchRange] ?? PITCH_RANGES.normal;
+  if (high === low) return (lowest + highest) / 2;
   const share = (value - low) / (high - low);
-  return Math.round(LOWEST_NOTE + share * (HIGHEST_NOTE - LOWEST_NOTE));
+  return Math.round(lowest + share * (highest - lowest));
 }
 
 // Every 12 notes doubles the frequency. Note 69 is the A that orchestras tune to.
@@ -56,7 +62,8 @@ function positions(chart, seriesIndex) {
 
 function seriesLength(pointCount) {
   const normal = Math.min(LONGEST_SERIES, pointCount * SECONDS_PER_POINT);
-  return Math.max(normal, Math.min(SHORTEST_SERIES, pointCount * SLOWEST_POINT));
+  const stretched = Math.min(SHORTEST_SERIES, pointCount * SLOWEST_POINT);
+  return Math.max(normal, stretched) / settings.speed;
 }
 
 // The list of notes for one series: when each plays, how high, and on which side.

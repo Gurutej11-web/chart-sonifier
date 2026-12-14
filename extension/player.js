@@ -103,12 +103,14 @@ async function playChart() {
   else if (!allowed) tell("Your browser is blocking sound. Press Space to try again.");
 }
 
+const wantedSummary = (data) => (settings.shortSummary ? data.short_summary : data.summary);
+
 function tellSummary() {
   player.summaryNext = false;
-  const { intro, summary } = player.data;
+  const { intro } = player.data;
   const hint = hintGiven ? "" : ` ${HINT}`;
   hintGiven = true;
-  tell(summary.slice(intro.length).trim() + hint);
+  tell(wantedSummary(player.data).slice(intro.length).trim() + hint);
 }
 
 function playOrPause() {
@@ -188,12 +190,12 @@ const KEYS = {
   " ": playOrPause,
   s: () => {
     stopSound();
-    if (player.data) tell(player.warning + player.data.summary);
+    if (player.data) tell(player.warning + wantedSummary(player.data));
   },
   v: () => {
     stopSound();
-    setBrowserVoice(!voiceSettings.useBrowserVoice);
-    tell(voiceSettings.useBrowserVoice ? "Browser voice on." : "Screen reader voice on.");
+    saveSetting("useBrowserVoice", !settings.useBrowserVoice);
+    tell(settings.useBrowserVoice ? "Browser voice on." : "Screen reader voice on.");
   },
   Escape: closePlayer,
 };

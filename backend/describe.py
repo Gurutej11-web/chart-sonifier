@@ -304,7 +304,7 @@ TREND_SENTENCES = {
 }
 
 
-def describe_series(chart: ChartData, stats: SeriesStats) -> str:
+def describe_series(chart: ChartData, stats: SeriesStats, short: bool) -> str:
     unit = chart.y_unit
     label = chart.x_label
     if stats.count == 1:
@@ -314,7 +314,7 @@ def describe_series(chart: ChartData, stats: SeriesStats) -> str:
 
     parts = []
     ordered = stats.trend != "none"
-    if ordered and chart.chart_type != "scatter":
+    if ordered and chart.chart_type != "scatter" and not short:
         parts.append(
             f"It starts at {say_value(stats.first.y, unit)} {say_place(stats.first.x, label)} "
             f"and ends at {say_value(stats.last.y, unit)} {say_place(stats.last.x, label)}"
@@ -349,12 +349,15 @@ def introduce(chart: ChartData) -> str:
     return f"{LOW_CONFIDENCE} {opening}" if chart.confidence == "low" else opening
 
 
-def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
-    """The whole description. It always starts with the introduction."""
+def summarize(chart: ChartData, stats: list[SeriesStats], short: bool = False) -> str:
+    """The whole description. It always starts with the introduction.
+
+    The short version leaves out the start, the end and the change between them.
+    """
     parts = [introduce(chart)]
 
     if len(stats) == 1:
-        parts.append(describe_series(chart, stats[0]))
+        parts.append(describe_series(chart, stats[0], short))
         return " ".join(parts)
 
     names = [s.name or f"Series {i}" for i, s in enumerate(stats, start=1)]
@@ -364,7 +367,7 @@ def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
     else:
         parts.append(f"It compares {len(stats)} series. Here are the first {shown}.")
     for name, s in list(zip(names, stats))[:shown]:
-        parts.append(f"{name}: {describe_series(chart, s)}")
+        parts.append(f"{name}: {describe_series(chart, s, short)}")
     return " ".join(parts)
 
 

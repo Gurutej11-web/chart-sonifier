@@ -73,6 +73,7 @@ class ChartResponse(BaseModel):
     stats: list[SeriesStats]
     intro: str  # the first part of the summary, said before the tones
     summary: str
+    short_summary: str
     spoken_points: list[list[str]]  # one list per series, same order as the points
 
 
@@ -139,6 +140,7 @@ async def read_chart(image: bytes, request: Request) -> ChartResponse:
         stats=stats,
         intro=introduce(chart),
         summary=summarize(chart, stats),
+        short_summary=summarize(chart, stats, short=True),
         spoken_points=spoken_points(chart),
     )
 
