@@ -212,6 +212,23 @@ async def extract_chart(
 
 # ---- Command line: python backend/extract.py test_charts ----
 
+BUSY_WAITS = [20, 60]  # free keys only allow a few calls a minute, so wait and try again
+
+
+async def _read_one(image: bytes, client: httpx.AsyncClient) -> ChartData:
+    """Read a chart the way the app does, with the classifier's hint if it's sure."""
+    from classify import SURE, classify
+
+    guess = classify(image)
+    sure = guess and guess.sureness >= SURE and guess.label != "not_a_chart"
+    for wait in BUSY_WAITS:
+        try:
+            return await extract_chart(image, client, guess.label if sure else None)
+        except ServiceBusy:
+            print(f"Gemini is busy. Trying again in {wait} seconds.")
+            await asyncio.sleep(wait)
+    return await extract_chart(image, client, guess.label if sure else None)
+
 
 async def _read_files(paths: list[Path]) -> int:
     """Read each image and print what was found. Scores it if there's an answer."""
@@ -226,7 +243,7 @@ async def _read_files(paths: list[Path]) -> int:
             scored += answer_path.exists()
             start = time.perf_counter()
             try:
-                chart = await extract_chart(path.read_bytes(), client)
+                chart = await _read_one(path.read_bytes(), client)
             except ExtractError as error:
                 print(f"FAILED: {error}")
                 failed += 1

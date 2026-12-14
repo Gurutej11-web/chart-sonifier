@@ -142,3 +142,19 @@ def test_hint_is_added_to_the_prompt():
 
     assert "thinks this is a line chart" in prompt("line")
     assert "classifier" not in prompt(None)
+
+
+def test_command_line_waits_when_gemini_is_busy(monkeypatch):
+    calls = []
+
+    async def busy_once(image, client, hint):
+        calls.append(hint)
+        if len(calls) == 1:
+            raise extract.ServiceBusy()
+        return "chart"
+
+    monkeypatch.setattr(extract, "extract_chart", busy_once)
+    monkeypatch.setattr(extract, "BUSY_WAITS", [0, 0])
+    picture = Path(__file__).parents[2] / "test_charts" / "bar_fundraiser.png"
+    assert asyncio.run(extract._read_one(picture.read_bytes(), None)) == "chart"
+    assert len(calls) == 2
