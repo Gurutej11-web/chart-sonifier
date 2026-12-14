@@ -76,6 +76,18 @@ highest point and a dull tick marks the lowest.
 It finds charts that are images, canvases or inline SVGs. It can't yet see charts inside
 iframes. A chart's picture is only sent to the backend when you choose to listen to it.
 
+## Put the backend online
+
+`render.yaml` has everything [Render](https://render.com) needs for a free server:
+
+1. In the Render dashboard choose **New > Blueprint** and pick this repo.
+2. Paste your Gemini key when it asks for `GEMINI_API_KEY`.
+3. When it's live, open the extension's popup, then **For developers**, and enter the
+   server's address.
+
+Free servers go to sleep after 15 minutes without visitors. The first chart after that
+takes about a minute, and the extension keeps saying "Still reading" while it waits.
+
 ## AI assistance
 
 This project was built with help from Claude, an AI coding assistant, which wrote code

@@ -104,16 +104,23 @@ async function takeScreenshot(tab, { left, top, width, height, pageWidth }) {
 
 const CANT_CONNECT = "Can't reach the chart reader. Check your internet connection and try again.";
 
-// Chrome can shut down the service worker if one request takes over 30 seconds.
-// So give up before that and ask again. The backend keeps reading in the
-// meantime, and gives the next try the same answer.
+// Two things can make an answer slow. Reading a chart can take a while, and a free
+// Render server goes to sleep when nobody uses it and needs a minute to wake up.
+//
+// Chrome can shut down the service worker if one request takes over 30 seconds, so
+// give up before that and ask again. The backend keeps reading in the meantime, and
+// gives the next try the same answer.
 const TRY_SECONDS = 25;
-const TRIES = 3;
+const GIVE_UP_AFTER = 100; // seconds
+const WAKING_PAUSE = 4; // seconds between tries while the server wakes up
 const TOO_SLOW = "The chart reader is taking too long. Try again in a minute.";
+
+const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
 async function readChart(dataUrl) {
   await settingsLoaded;
-  for (let i = 0; i < TRIES; i++) {
+  const giveUpAt = Date.now() + GIVE_UP_AFTER * 1000;
+  while (Date.now() < giveUpAt) {
     try {
       const response = await fetch(`${settings.server}/extract`, {
         method: "POST",
@@ -121,9 +128,12 @@ async function readChart(dataUrl) {
         body: JSON.stringify({ data_url: dataUrl }),
         signal: AbortSignal.timeout(TRY_SECONDS * 1000),
       });
-      const reply = await response.json().catch(() => ({}));
-      if (response.ok && reply.summary) return reply;
-      return { error: reply.error || "Couldn't read this chart." };
+      const reply = await response.json().catch(() => null);
+      if (response.ok && reply?.summary) return reply;
+      if (reply?.error) return { error: reply.error };
+      // Our backend always answers with one of those two. Anything else is Render's
+      // own "waking up" page.
+      await pause(WAKING_PAUSE);
     } catch (error) {
       if (error.name !== "TimeoutError") return { error: CANT_CONNECT };
     }
