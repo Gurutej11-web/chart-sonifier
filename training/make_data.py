@@ -118,17 +118,22 @@ def draw_line(ax):
 def draw_scatter(ax):
     groups = random.choice([1, 1, 2, 3])
     for _ in range(groups):
-        count = random.randint(5, 250)
+        count = random.choice([random.randint(4, 12), random.randint(12, 50), random.randint(50, 400)])
         x = np.random.normal(random.uniform(0, 4), 1, count)
         y = x * random.uniform(-2, 2) + np.random.normal(0, random.uniform(0.1, 3), count)
-        sizes = np.random.uniform(10, 300, count) if random.random() < 0.15 else random.uniform(6, 70)
+        sizes = np.random.uniform(10, 300, count) if random.random() < 0.15 else random.choice([random.uniform(2, 12), random.uniform(8, 70)])
         ax.scatter(
             x, y, s=sizes, alpha=random.uniform(0.4, 1), marker=random.choice("ooooosx^"),
             label=phrase(1, 1),
         )
-        if random.random() < 0.15:  # a trend line through the dots
-            ends = np.array([x.min(), x.max()])
-            ax.plot(ends, np.polyval(np.polyfit(x, y, 1), ends))
+        if random.random() < 0.35:  # a line or curve that fits the dots
+            across = np.linspace(x.min(), x.max(), 50)
+            curve = np.polyval(np.polyfit(x, y, random.choice([1, 1, 2])), across)
+            style = random.choice(["-", "--", ":"])
+            ax.plot(across, curve, linestyle=style, linewidth=random.uniform(0.7, 2.5), color=random_hex())
+        if count < 60 and random.random() < 0.25:  # names next to some of the dots
+            for i in random.sample(range(count), min(count, random.randint(2, 12))):
+                ax.annotate(f" {phrase(1, 1)}", (x[i], y[i]), fontsize=random.uniform(5, 9))
     return groups
 
 
@@ -187,8 +192,19 @@ def make_chart(kind):
                 ["white", "#fafafa", "#f5f0e6", "#111111", "#1e1e2e", "#eef4ff"]
             )
         size = (random.uniform(4, 10), random.uniform(3, 6))
-        fig, ax = plt.subplots(figsize=size, dpi=random.choice([60, 80, 110]))
+        # Sometimes a few small charts of the same kind, side by side.
+        rows, columns = random.choice([(1, 1)] * 8 + [(1, 2), (2, 2)])
+        fig, grid_of_axes = plt.subplots(
+            rows, columns, figsize=size, dpi=random.choice([60, 80, 110]), squeeze=False
+        )
+        ax, *others = grid_of_axes.flat
+        if kind != "pie" and random.random() < 0.15:
+            plot_color = random.choice(["#fdf6d3", "#e8eef7", "#eeeeee", "#f3e9dc"])
+            for each in grid_of_axes.flat:
+                each.set_facecolor(plot_color)
         labelled = DRAW[kind](ax)
+        for other in others:
+            DRAW[kind](other)
         from_web = kind != "pie" and random.random() < 0.35
         if random.random() < 0.75:
             ax.set_title(phrase(2, 5), loc=random.choice(["center", "left"]))
