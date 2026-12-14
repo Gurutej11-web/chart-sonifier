@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 import app as server
 from extract import ExtractError, NotAChart, ServiceBusy
+from limits import Cache, RateLimit
 from schema import ChartData
 
 CHARTS = Path(__file__).parents[2] / "test_charts"
@@ -13,6 +14,12 @@ PNG = (CHARTS / "bar_fundraiser.png").read_bytes()
 CHART = ChartData.model_validate_json((CHARTS / "bar_fundraiser.json").read_text("utf-8"))
 
 client = TestClient(server.app)
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits(monkeypatch):
+    monkeypatch.setattr(server, "cache", Cache())
+    monkeypatch.setattr(server, "rate_limit", RateLimit(per_minute=5, per_day=100))
 
 
 def upload(image=PNG):
@@ -23,14 +30,18 @@ def upload(image=PNG):
 def gemini(monkeypatch):
     """Choose what extraction does: return a chart, or raise an error."""
 
+    calls = []
+
     def use(result):
         async def fake(image):
+            calls.append(image)
             if isinstance(result, Exception):
                 raise result
             return result
 
         monkeypatch.setattr(server, "extract_chart", fake)
 
+    use.calls = calls
     return use
 
 
@@ -100,3 +111,38 @@ def test_extract_refuses_private_addresses():
 @pytest.mark.parametrize("body", [{}, {"url": "https://a.b", "data_url": "data:"}, {"x": 1}])
 def test_extract_needs_exactly_one_source(body):
     assert client.post("/extract", json=body).status_code == 400
+
+
+def test_same_image_is_only_read_once(gemini):
+    gemini(CHART)
+    assert upload().json() == upload().json()
+    assert len(gemini.calls) == 1
+
+
+def test_not_a_chart_is_remembered_but_failures_are_not(gemini):
+    gemini(NotAChart())
+    assert upload().status_code == upload().status_code == 422
+    assert len(gemini.calls) == 1
+    gemini(ServiceBusy())
+    upload(b"other"), upload(b"other")
+    assert len(gemini.calls) == 3
+
+
+def test_low_confidence_is_not_cached(gemini):
+    gemini(CHART.model_copy(update={"confidence": "low"}))
+    upload(), upload()
+    assert len(gemini.calls) == 2
+
+
+def test_rate_limit_is_speakable_and_cached_charts_still_work(gemini):
+    gemini(CHART)
+    for i in range(5):
+        assert upload(b"chart %d" % i).status_code == 200
+    blocked = upload(b"one more")
+    assert blocked.status_code == 429
+    assert "Wait a minute" in blocked.json()["error"]
+    assert upload(b"chart 0").status_code == 200
+
+
+def test_huge_requests_are_refused_early():
+    assert client.post("/extract", content=b"x" * 14_000_000).status_code == 413

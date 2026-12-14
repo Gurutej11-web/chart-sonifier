@@ -23,9 +23,15 @@ from extract import (
     extract_chart,
 )
 from fetch import BadAddress, DownloadFailed, decode_data_url, download_image
+from limits import Cache, DailyLimit, TooManyRequests, image_key, rate_limit_from_env
 from schema import ChartData
 
 app = FastAPI(title="Chart Sonifier")
+cache = Cache()
+rate_limit = rate_limit_from_env()
+
+# A 10 MB image grows by a third as base64, plus a little room for the rest.
+MAX_BODY_BYTES = MAX_IMAGE_BYTES * 4 // 3 + 10_000
 
 ERROR_STATUS = {
     BadAddress: 400,
@@ -35,6 +41,8 @@ ERROR_STATUS = {
     NotAChart: 422,
     NotConfigured: 503,
     ServiceBusy: 503,
+    TooManyRequests: 429,
+    DailyLimit: 429,
 }
 
 
@@ -70,8 +78,33 @@ async def bad_request(request: Request, error: RequestValidationError):
     return JSONResponse({"error": "That request wasn't valid."}, status_code=400)
 
 
-async def read_chart(image: bytes) -> ChartResponse:
-    chart = await extract_chart(image)
+@app.middleware("http")
+async def refuse_huge_requests(request: Request, call_next):
+    """Turn away oversized uploads before reading them into memory."""
+    if request.method == "POST":
+        length = request.headers.get("content-length", "")
+        if not length.isdigit():
+            return JSONResponse({"error": "That request wasn't valid."}, status_code=411)
+        if int(length) > MAX_BODY_BYTES:
+            return JSONResponse({"error": ImageTooBig.message}, status_code=413)
+    return await call_next(request)
+
+
+async def read_chart(image: bytes, request: Request) -> ChartResponse:
+    key = image_key(image)
+    chart = cache.get(key)
+    if chart is NotAChart:
+        raise NotAChart()
+    if chart is None:
+        rate_limit.check(request.client.host if request.client else "unknown")
+        try:
+            chart = await extract_chart(image)
+        except NotAChart:
+            cache.put(key, NotAChart)
+            raise
+        # Shaky readings aren't kept, so trying again can do better.
+        if chart.confidence != "low":
+            cache.put(key, chart)
     stats = chart_stats(chart)
     return ChartResponse(chart=chart, stats=stats, summary=summarize(chart, stats))
 
@@ -82,15 +115,15 @@ async def health():
 
 
 @app.post("/extract")
-async def extract(request: ImageRequest) -> ChartResponse:
+async def extract(body: ImageRequest, request: Request) -> ChartResponse:
     """Read a chart from its web address, or from the image itself as a data URL."""
-    if request.data_url:
-        return await read_chart(decode_data_url(request.data_url))
-    return await read_chart(await download_image(request.url))
+    if body.data_url:
+        return await read_chart(decode_data_url(body.data_url), request)
+    return await read_chart(await download_image(body.url), request)
 
 
 @app.post("/extract-file")
-async def extract_file(file: UploadFile) -> ChartResponse:
+async def extract_file(file: UploadFile, request: Request) -> ChartResponse:
     """Upload an image. Used for testing and the demo page."""
     # One byte past the limit is enough to know it's too big.
-    return await read_chart(await file.read(MAX_IMAGE_BYTES + 1))
+    return await read_chart(await file.read(MAX_IMAGE_BYTES + 1), request)
