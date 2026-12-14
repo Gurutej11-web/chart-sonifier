@@ -41,6 +41,23 @@ Check how well it reads the sample charts. This uses your Gemini key:
 python backend/extract.py test_charts
 ```
 
+## Install the extension
+
+1. Start the backend (above).
+2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `extension` folder.
+4. Serve the demo page with `python -m http.server 8080`, then open
+   http://localhost:8080/demo/
+
+There are three ways to listen to a chart:
+
+- Tab to its **Listen** button and press Enter
+- Press **Alt+Shift+C** (Option+Shift+C on a Mac) for the focused or largest chart
+- Right-click it and choose **Listen to this chart**
+
+It finds charts that are images, canvases or inline SVGs. It can't yet see charts inside
+iframes. A chart's picture is only sent to the backend when you choose to listen to it.
+
 ## AI assistance
 
 This project was built with help from Claude, an AI coding assistant, which wrote code

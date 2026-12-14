@@ -1,7 +1,8 @@
 // The service worker. It has the permissions a page script doesn't, so it talks
 // to the backend and handles the right-click menu and the keyboard shortcut.
 
-const CONTENT_FILES = ["find.js", "content.js"];
+const CONTENT_FILES = ["find.js", "capture.js", "content.js"];
+const BACKEND = "http://localhost:8000";
 
 // Send a message to the page. Tabs that were already open when the extension was
 // installed don't have our scripts yet, so add them first if nobody answers.
@@ -40,4 +41,95 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "listen-to-chart" && tab?.id) {
     sendToPage(tab.id, { type: "listen-to-nearest" });
   }
+});
+
+// ---- Images ----
+
+const READY_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_SIDE = 2000;
+
+async function toDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = "";
+  // In pieces, because one huge function call would overflow the stack.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${blob.type};base64,${btoa(text)}`;
+}
+
+// Copy part of a picture into a new PNG, shrinking it if it's very big.
+function cropToPng(bitmap, left, top, width, height) {
+  const shrink = Math.min(1, MAX_SIDE / Math.max(width, height));
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.round(width * shrink)),
+    Math.max(1, Math.round(height * shrink)),
+  );
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, left, top, width, height, 0, 0, canvas.width, canvas.height);
+  return canvas.convertToBlob({ type: "image/png" });
+}
+
+async function downloadImage(url) {
+  const response = await fetch(url, {
+    credentials: "include",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  if (READY_TYPES.includes(blob.type) && blob.size < 5_000_000) return toDataUrl(blob);
+  // Turn other types, like GIF and AVIF, into a PNG. SVG files fail here, and
+  // then the page falls back to a screenshot.
+  const bitmap = await createImageBitmap(blob);
+  return toDataUrl(await cropToPng(bitmap, 0, 0, bitmap.width, bitmap.height));
+}
+
+async function takeScreenshot(tab, { left, top, width, height, pageWidth }) {
+  // This photographs whatever tab is showing, so make sure it's still this one.
+  const current = await chrome.tabs.get(tab.id);
+  if (!current.active || width < 1 || height < 1) return null;
+  const shot = await chrome.tabs.captureVisibleTab(current.windowId, { format: "png" });
+  const bitmap = await createImageBitmap(await (await fetch(shot)).blob());
+  // Screens with extra-sharp displays have more pixels than the page thinks.
+  const ratio = bitmap.width / pageWidth;
+  const crop = [left, top, width, height].map((n) => Math.round(n * ratio));
+  return toDataUrl(await cropToPng(bitmap, ...crop));
+}
+
+// ---- Talking to the backend ----
+
+const CANT_CONNECT = "Can't reach the chart reader. Check your internet connection and try again.";
+
+async function readChart(dataUrl) {
+  let response;
+  try {
+    response = await fetch(`${BACKEND}/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data_url: dataUrl }),
+    });
+  } catch {
+    return { error: CANT_CONNECT };
+  }
+  const reply = await response.json().catch(() => ({}));
+  if (response.ok && reply.summary) return reply;
+  return { error: reply.error || "Couldn't read this chart." };
+}
+
+const HANDLERS = {
+  "download-image": (message) => downloadImage(message.url),
+  screenshot: (message, tab) => takeScreenshot(tab, message),
+  "read-chart": (message) => readChart(message.dataUrl),
+};
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  const handler = HANDLERS[message.type];
+  if (!handler || !sender.tab) return false;
+  handler(message, sender.tab).then(reply, (error) => {
+    console.warn(`${message.type} failed:`, error);
+    reply(null);
+  });
+  return true; // tells Chrome the reply is coming later
 });

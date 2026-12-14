@@ -97,10 +97,23 @@ async function listenTo(chart) {
   if (reading === chart) return; // already on it
   reading = chart;
   say("Reading chart…");
-  const reply = await chrome.runtime.sendMessage({ type: "read-chart" });
+  let message;
+  try {
+    const { dataUrl, cutOff } = await captureChart(chart);
+    const reply =
+      dataUrl && (await chrome.runtime.sendMessage({ type: "read-chart", dataUrl }));
+    if (!dataUrl) message = "Couldn't get a picture of this chart.";
+    else message = reply?.error || reply?.summary || "Couldn't read this chart.";
+    if (cutOff && reply?.summary) {
+      message = `Part of this chart didn't fit on the screen, so some may be missing. ${message}`;
+    }
+  } catch {
+    // Happens when the extension was updated while this page was open.
+    message = "Something went wrong. Reload the page and try again.";
+  }
   if (reading !== chart) return; // the student has moved on to another chart
   reading = null;
-  say(reply.error || reply.summary);
+  say(message);
 }
 
 // Remember where the last right-click was, because Chrome doesn't tell us.

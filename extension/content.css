@@ -64,3 +64,9 @@
   width: 1px;
   height: 1px;
 }
+
+/* Keeps our own buttons out of screenshots. */
+.chart-sonifier-hide .chart-sonifier-button.chart-sonifier-button,
+.chart-sonifier-hide .chart-sonifier-status.chart-sonifier-status {
+  visibility: hidden;
+}
