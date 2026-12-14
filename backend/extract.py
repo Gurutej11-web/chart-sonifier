@@ -4,8 +4,11 @@ This is the only place AI is used. The reply has to match ChartData exactly. If 
 doesn't, the model gets told what was wrong and has one more try.
 """
 
+import asyncio
 import base64
 import os
+import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -193,3 +196,63 @@ async def extract_chart(
             return reply.chart
         problem = "- chart: is_chart was true but chart was null"
     raise ExtractError()
+
+
+# ---- Command line: python backend/extract.py test_charts ----
+
+
+async def _read_files(paths: list[Path]) -> int:
+    """Read each image and print what was found. Scores it if there's an answer."""
+    from describe import chart_stats, summarize
+    from score import score
+
+    scored = passed = failed = 0
+    async with httpx.AsyncClient() as client:
+        for path in paths:
+            print(f"\n== {path.name}")
+            answer_path = path.with_suffix(".json")
+            scored += answer_path.exists()
+            start = time.perf_counter()
+            try:
+                chart = await extract_chart(path.read_bytes(), client)
+            except ExtractError as error:
+                print(f"FAILED: {error}")
+                failed += 1
+                if isinstance(error, NotConfigured):
+                    return 1
+                continue
+            seconds = time.perf_counter() - start
+            print(f"{seconds:.1f}s, confidence {chart.confidence}. {chart.notes}".strip())
+            print(summarize(chart, chart_stats(chart)))
+
+            if answer_path.exists():
+                answer = ChartData.model_validate_json(answer_path.read_text("utf-8"))
+                result = score(chart, answer)
+                passed += result.passed
+                verdict = "PASS" if result.passed else "MISS"
+                print(f"{verdict}: {result.right} of {result.total} points right")
+                for problem in result.problems:
+                    print(f"  - {problem}")
+
+    print(f"\n{passed} of {scored} scored charts read well.")
+    return 0 if failed == 0 and passed == scored else 1
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("Usage: python backend/extract.py <image or folder>")
+        return 2
+    target = Path(sys.argv[1])
+    if target.is_dir():
+        types = {".png", ".jpg", ".jpeg", ".webp"}
+        paths = sorted(p for p in target.iterdir() if p.suffix.lower() in types)
+    else:
+        paths = [target] if target.is_file() else []
+    if not paths:
+        print(f"No images found at {target}")
+        return 2
+    return asyncio.run(_read_files(paths))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
