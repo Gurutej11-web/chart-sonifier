@@ -60,6 +60,47 @@ function copyPixels(element) {
   }
 }
 
+// ---- Frames ----
+//
+// A chart in an <iframe> only knows where it is inside that frame. To crop a
+// screenshot we need its place in the whole tab, so ask the page around the frame.
+// Our script runs there too, and answers below.
+
+const WHERE_AM_I = "chart-sonifier-where-am-i";
+
+// Where this frame's top left corner is in the tab, and how big the tab's page is.
+async function placeInTab() {
+  if (window === top) return { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  const id = crypto.randomUUID();
+  return new Promise((resolve) => {
+    const finish = (place) => {
+      removeEventListener("message", listen);
+      resolve(place);
+    };
+    const listen = ({ source, data }) => {
+      if (source === parent && data?.id === id && data.place) finish(data.place);
+    };
+    addEventListener("message", listen);
+    parent.postMessage({ type: WHERE_AM_I, id }, "*");
+    setTimeout(finish, 1000, null); // the page around us didn't answer
+  });
+}
+
+addEventListener("message", async ({ source, data }) => {
+  if (data?.type !== WHERE_AM_I || !source) return;
+  const frame = [...document.querySelectorAll("iframe")].find((f) => f.contentWindow === source);
+  if (!frame) return;
+  const ours = await placeInTab(); // this page could be in a frame too
+  if (!ours) return;
+  const box = frame.getBoundingClientRect();
+  const place = {
+    ...ours,
+    left: ours.left + box.left + frame.clientLeft, // clientLeft is the border
+    top: ours.top + box.top + frame.clientTop,
+  };
+  source.postMessage({ id: data.id, place }, "*");
+});
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 // Way 3. Scrolls the chart into view, hides our own buttons so they don't cover
@@ -72,19 +113,27 @@ async function screenshot(element) {
   try {
     await nextFrame();
     await nextFrame(); // by the second frame the changes are on the screen
-    const box = element.getBoundingClientRect();
+    const tab = await placeInTab();
+    if (!tab) return { dataUrl: null, cutOff: false };
+    const inFrame = element.getBoundingClientRect();
+    const box = new DOMRect(
+      inFrame.x + tab.left,
+      inFrame.y + tab.top,
+      inFrame.width,
+      inFrame.height,
+    );
     const left = Math.max(0, box.left);
     const top = Math.max(0, box.top);
     const dataUrl = await chrome.runtime.sendMessage({
       type: "screenshot",
       left,
       top,
-      width: Math.min(innerWidth, box.right) - left,
-      height: Math.min(innerHeight, box.bottom) - top,
-      pageWidth: innerWidth,
+      width: Math.min(tab.width, box.right) - left,
+      height: Math.min(tab.height, box.bottom) - top,
+      pageWidth: tab.width,
     });
     const cutOff =
-      box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
+      box.left < -1 || box.top < -1 || box.right > tab.width + 1 || box.bottom > tab.height + 1;
     return { dataUrl, cutOff };
   } finally {
     document.documentElement.classList.remove("chart-sonifier-hide");

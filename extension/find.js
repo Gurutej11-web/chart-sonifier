@@ -98,6 +98,10 @@ function looksLikeChart(element) {
   }
   if (words.some((text) => CHART_WORDS.test(text))) return true;
 
+  // Frames are often ads, and an ad can have chart-like colors. In there, only
+  // pictures that say they're charts count.
+  if (window !== top && element.matches("img")) return false;
+
   // Putting a button on every photo would be a pain with a screen reader, so when in
   // doubt, leave it out. The right-click menu still works on every image.
   const key = element.currentSrc || "";
@@ -172,6 +176,18 @@ function visibleArea(element) {
   const width = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
   const height = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
   return Math.max(0, width) * Math.max(0, height);
+}
+
+// What the service worker needs to know to pick between the page and its frames.
+function describeFrame() {
+  const chart = bestChart();
+  return {
+    charts: findCharts().length,
+    // With the focus inside a frame, the page around it just sees an <iframe>.
+    focused: document.hasFocus() && document.activeElement?.tagName !== "IFRAME",
+    area: chart ? visibleArea(chart) : 0,
+    readAt: lastRead?.at ?? 0, // from content.js
+  };
 }
 
 // How many steps up the page you have to go from the focus to reach a shared

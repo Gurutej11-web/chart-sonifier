@@ -128,7 +128,7 @@ async function listenTo(chart) {
   stopSound();
   if (data) {
     data.picture = picture;
-    lastRead = { chart, data, warning: cutOff ? `${CUT_OFF} ` : "" };
+    lastRead = { at: Date.now(), chart, data, warning: cutOff ? `${CUT_OFF} ` : "" };
     startPlayer(data, lastRead.warning);
   } else {
     tell(`${error} Press Escape to close.`);

@@ -5,22 +5,49 @@ importScripts("settings.js", "colors.js");
 
 const CONTENT_FILES = ["settings.js", "colors.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "ask.js", "content.js"];
 
-// Send a message to the page. Tabs that were already open when the extension was
-// installed don't have our scripts yet, so add them first if nobody answers.
-async function sendToPage(tabId, message) {
+// Our scripts run in the page and in every frame inside it. This asks them all what
+// they have. Tabs that were already open when the extension was installed don't have
+// our scripts yet, so add them first if the page doesn't answer.
+async function askFrames(tabId) {
+  const ask = async () => {
+    const answers = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => (typeof describeFrame === "function" ? describeFrame() : null),
+    });
+    return answers.filter((a) => a.result).map((a) => ({ frameId: a.frameId, ...a.result }));
+  };
   try {
-    return await chrome.tabs.sendMessage(tabId, message);
-  } catch {
-    try {
-      await chrome.scripting.insertCSS({ target: { tabId }, files: ["content.css"] });
-      await chrome.scripting.executeScript({ target: { tabId }, files: CONTENT_FILES });
-      return await chrome.tabs.sendMessage(tabId, message);
-    } catch (error) {
-      // Chrome doesn't allow extensions on some pages, like the settings page.
-      console.warn("Chart Sonifier can't run on this page:", error.message);
-      return null;
-    }
+    const frames = await ask();
+    if (frames.length) return frames;
+    const target = { tabId, allFrames: true };
+    await chrome.scripting.insertCSS({ target, files: ["content.css"] });
+    await chrome.scripting.executeScript({ target, files: CONTENT_FILES });
+    return await ask();
+  } catch (error) {
+    // Chrome doesn't allow extensions on some pages, like the settings page.
+    console.warn("Chart Sonifier can't run on this page:", error.message);
+    return [];
   }
+}
+
+// Which frame a message is for. Without frames, it's always the page itself.
+function pickFrame(frames, message) {
+  if (message.type === "listen-to-nearest") {
+    const withCharts = frames.filter((frame) => frame.charts);
+    const focused = withCharts.find((frame) => frame.focused);
+    return focused ?? withCharts.sort((a, b) => b.area - a.area)[0];
+  }
+  return [...frames].sort((a, b) => b.readAt - a.readAt)[0]; // the last one listened to
+}
+
+async function sendToPage(tabId, message, frameId) {
+  const frames = await askFrames(tabId);
+  if (!frames.length) return null;
+  const frame = frames.find((f) => f.frameId === frameId) ?? pickFrame(frames, message);
+  const options = { frameId: frame?.frameId ?? 0 };
+  const reply = await chrome.tabs.sendMessage(tabId, message, options).catch(() => null);
+  if (message.type !== "get-state" || !reply) return reply;
+  return { ...reply, charts: frames.reduce((sum, f) => sum + f.charts, 0) };
 }
 
 // ---- Right-click menu and keyboard shortcut ----
@@ -36,7 +63,8 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (tab?.id) sendToPage(tab.id, { type: "listen-to-clicked", src: info.srcUrl || "" });
+  if (!tab?.id) return;
+  sendToPage(tab.id, { type: "listen-to-clicked", src: info.srcUrl || "" }, info.frameId);
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
