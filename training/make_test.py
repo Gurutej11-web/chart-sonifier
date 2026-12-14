@@ -196,6 +196,22 @@ def not_a_chart(page):
 DRAW = {"bar": bar, "line": line, "scatter": scatter, "pie": pie, "not_a_chart": not_a_chart}
 
 
+def on_a_slide(chart):
+    """The chart takes up about a third to half of a class slide."""
+    slide = Image.new("RGB", (1280, 720), random.choice(["#ffffff", "#f7f7fb", "#1c2331"]))
+    draw = ImageDraw.Draw(slide)
+    ink = "#ffffff" if slide.getpixel((5, 5))[0] < 99 else "#30343f"
+    big, small = ImageFont.load_default(44), ImageFont.load_default(24)
+    draw.text((60, 50), random.choice(["What we found", "Lesson 4: Data", "Reading graphs"]), fill=ink, font=big)
+    chart_left = random.random() < 0.5
+    for i in range(random.randint(3, 7)):
+        words = " ".join(random.choices(["the", "school", "river", "grew", "each", "week"], k=6))
+        draw.text((740 if chart_left else 60, 180 + i * 62), "• " + words, fill=ink, font=small)
+    chart = chart.resize((random.randint(560, 660), random.randint(380, 490)))
+    slide.paste(chart, (40 if chart_left else 1240 - chart.width, 160))
+    return slide
+
+
 def main():
     random.seed(2026)
     np.random.seed(2026)
@@ -208,12 +224,22 @@ def main():
             labels.append(label)
     DATA.mkdir(exist_ok=True)
     np.savez(DATA / "test.npz", pictures=np.stack(pictures), labels=np.array(labels))
+
+    slides, slide_labels = [], []
+    for label, name in enumerate(LABELS[:4]):
+        for _ in range(100):
+            page = Page()
+            DRAW[name](page)
+            slides.append(prepare(on_a_slide(page.finish())))
+            slide_labels.append(label)
+    np.savez(DATA / "slides.npz", pictures=np.stack(slides), labels=np.array(slide_labels))
+
     sheet = Image.new("RGB", (12 * 132, len(LABELS) * 132), "#888888")
     for label in range(len(LABELS)):
         for i in range(12):
             sheet.paste(Image.fromarray(pictures[label * PER_LABEL + i]), (i * 132 + 2, label * 132 + 2))
     sheet.save(DATA / "test_examples.png")
-    print(f"Made {len(pictures)} test pictures")
+    print(f"Made {len(pictures)} test pictures and {len(slides)} slides")
 
 
 if __name__ == "__main__":

@@ -8,11 +8,12 @@ import numpy as np
 import torch
 from torch import nn
 
-from shared import DATA, LABELS, MODEL_FILE
+from shared import DATA, LABELS, MODEL_FILE, SURE
 
 EPOCHS = 30
 BATCH = 128
 FILTERS = [24, 48, 96, 128]
+NOT_A_CHART = LABELS.index("not_a_chart")
 DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 
 
@@ -74,6 +75,8 @@ def report(name, chances, labels):
     print(f"\n{name}: {(guesses == labels).float().mean():.1%} right out of {len(labels)}")
     for i, label in enumerate(LABELS):
         mine = guesses[labels == i]
+        if not len(mine):
+            continue
         counts = torch.bincount(mine, minlength=len(LABELS)).tolist()
         wrong = {LABELS[j]: n for j, n in enumerate(counts) if j != i and n}
         print(f"  {label:12} {counts[i] / len(mine):6.1%}   mistaken for: {wrong or 'nothing'}")
@@ -125,7 +128,18 @@ def main():
 
     report("Held-back pictures", predict(model, pictures[:held_back]), labels[:held_back])
     test_x, test_y = load("test")
-    report("Test pictures, drawn by other code", predict(model, test_x), test_y)
+    chances = predict(model, test_x)
+    report("Test pictures, drawn by other code", chances, test_y)
+    slides_x, slides_y = load("slides")
+    slide_chances = predict(model, slides_x)
+    report("Charts inside slides", slide_chances, slides_y)
+
+    # What the backend does with it: skip Gemini only when the model is very sure.
+    stopped = torch.cat([chances, slide_chances])[:, NOT_A_CHART] >= SURE
+    real_chart = torch.cat([test_y, slides_y]) != NOT_A_CHART
+    print(f"\nWhen at least {SURE:.0%} sure it's not a chart:")
+    print(f"  real charts wrongly turned away: {(stopped & real_chart).sum()} of {real_chart.sum()}")
+    print(f"  other pictures stopped: {stopped[~real_chart].float().mean():.1%}")
     save(model)
 
 

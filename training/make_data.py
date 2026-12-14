@@ -354,6 +354,27 @@ NOT_CHARTS = [photo, photo, cloudy, cloudy, landscape, text_page, logo, app_scre
 # ---- Putting it together ----
 
 
+def on_a_page(chart):
+    """Put a chart inside a class slide or a web page, with words around it."""
+    share = random.uniform(0.45, 0.85)
+    width, height = int(chart.width / share), int(chart.height / random.uniform(0.45, 0.85))
+    light = random.random() < 0.8
+    page = Image.new("RGB", (width, height), random.choice(["#ffffff", "#f4f4f0", "#fdf6e3"]) if light else "#202124")
+    draw = ImageDraw.Draw(page)
+    ink = "#222222" if light else "#eeeeee"
+    size = max(9, height // random.randint(22, 40))
+    for x in range(10, width, random.randint(width // 3, width)):  # columns of text
+        for y in range(size, height, int(size * random.uniform(1.4, 2.4))):
+            if random.random() < 0.8:
+                draw.text((x, y), phrase(3, 8), fill=ink, font=font(size))
+    if random.random() < 0.6:
+        bar = int(height * random.uniform(0.06, 0.16))
+        draw.rectangle((0, 0, width, bar), fill=random_color())
+        draw.text((20, bar / 2), phrase(2, 4), fill="white", font=font(max(10, bar // 2)), anchor="lm")
+    page.paste(chart, (random.randint(0, width - chart.width), random.randint(0, height - chart.height)))
+    return page
+
+
 def wear_and_tear(image):
     """The small changes pictures pick up on real websites."""
     if random.random() < 0.3:  # cropped a little
@@ -376,6 +397,8 @@ def make_one(job):
     np.random.seed(seed)
     kind = LABELS[label]
     image = make_chart(kind) if kind in DRAW else random.choice(NOT_CHARTS)()
+    if kind in DRAW and random.random() < 0.25:
+        image = on_a_page(image)
     return prepare(wear_and_tear(image)), label
 
 

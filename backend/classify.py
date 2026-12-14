@@ -15,6 +15,7 @@ from pydantic import BaseModel
 LABELS = ["bar", "line", "scatter", "pie", "not_a_chart"]
 SIZE = 128  # the network looks at a 128 x 128 picture
 MAX_PIXELS = 40_000_000  # bigger images would need too much memory
+SURE = 0.9  # only act on guesses at least this sure
 MODEL_FILE = Path(__file__).parent / "chart_model.npz"
 
 
