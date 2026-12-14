@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Chart Sonifier</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Chart Sonifier</h1>
+
+    <p id="status" role="status"></p>
+    <button id="listen" class="main-button" type="button" disabled>Listen to a chart</button>
+
+    <section id="last" aria-labelledby="last-title" hidden>
+      <h2 id="last-title">Last chart</h2>
+      <p id="summary"></p>
+      <button id="replay" type="button">Play it again</button>
+    </section>
+
+    <section aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+
+      <label for="speed">Chart speed</label>
+      <select id="speed">
+        <option value="0.5">Half speed</option>
+        <option value="0.75">Slower</option>
+        <option value="1">Normal</option>
+        <option value="1.5">Faster</option>
+        <option value="2">Double speed</option>
+      </select>
+
+      <label for="pitchRange">Pitch range</label>
+      <select id="pitchRange">
+        <option value="narrow">Narrow, 2 octaves</option>
+        <option value="normal">Normal, 3 octaves</option>
+        <option value="wide">Wide, 4 octaves</option>
+      </select>
+
+      <label for="shortSummary">Summary</label>
+      <select id="shortSummary">
+        <option value="false">Detailed</option>
+        <option value="true">Short</option>
+      </select>
+
+      <label for="useBrowserVoice">Voice</label>
+      <select id="useBrowserVoice" aria-describedby="voice-help">
+        <option value="false">My screen reader</option>
+        <option value="true">Browser voice</option>
+      </select>
+      <p id="voice-help" class="help">Choose the browser voice if you don't use a screen reader.</p>
+
+      <label for="voiceSpeed">Browser voice speed</label>
+      <select id="voiceSpeed">
+        <option value="0.75">Slower</option>
+        <option value="1">Normal</option>
+        <option value="1.5">Faster</option>
+        <option value="2">Double speed</option>
+      </select>
+    </section>
+
+    <section aria-labelledby="keys-title">
+      <h2 id="keys-title">Keys in the chart player</h2>
+      <dl>
+        <div><dt>Space</dt><dd>Play or pause</dd></div>
+        <div><dt>Left, Right</dt><dd>Previous or next point</dd></div>
+        <div><dt>Home, End</dt><dd>First or last point</dd></div>
+        <div><dt>Up, Down</dt><dd>Switch series</dd></div>
+        <div><dt>S</dt><dd>Repeat the summary</dd></div>
+        <div><dt>V</dt><dd>Change the voice</dd></div>
+        <div><dt>Escape</dt><dd>Close the player</dd></div>
+      </dl>
+    </section>
+
+    <details>
+      <summary>For developers</summary>
+      <label for="server">Server address</label>
+      <input id="server" type="url" spellcheck="false" aria-describedby="server-help">
+      <p id="server-help" class="help">Leave it empty to use the normal server.</p>
+    </details>
+  </main>
+  <script src="settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

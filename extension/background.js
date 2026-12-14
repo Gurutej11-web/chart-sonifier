@@ -9,15 +9,16 @@ const CONTENT_FILES = ["settings.js", "find.js", "capture.js", "speak.js", "soni
 // installed don't have our scripts yet, so add them first if nobody answers.
 async function sendToPage(tabId, message) {
   try {
-    await chrome.tabs.sendMessage(tabId, message);
+    return await chrome.tabs.sendMessage(tabId, message);
   } catch {
     try {
       await chrome.scripting.insertCSS({ target: { tabId }, files: ["content.css"] });
       await chrome.scripting.executeScript({ target: { tabId }, files: CONTENT_FILES });
-      await chrome.tabs.sendMessage(tabId, message);
+      return await chrome.tabs.sendMessage(tabId, message);
     } catch (error) {
       // Chrome doesn't allow extensions on some pages, like the settings page.
       console.warn("Chart Sonifier can't run on this page:", error.message);
+      return null;
     }
   }
 }
@@ -137,6 +138,10 @@ const HANDLERS = {
 };
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message.type === "to-page" && !sender.tab) {
+    sendToPage(message.tabId, message.message).then(reply); // from the popup
+    return true;
+  }
   const handler = HANDLERS[message.type];
   if (!handler || !sender.tab) return false;
   handler(message, sender.tab).then(reply, (error) => {

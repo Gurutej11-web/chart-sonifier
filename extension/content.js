@@ -83,6 +83,7 @@ document.addEventListener("load", scanSoon, true);
 
 const CUT_OFF = "Part of this chart didn't fit on the screen, so some may be missing.";
 
+let lastRead = null; // the last chart that worked, for "Play it again"
 let reading = null; // the chart being read right now
 
 async function listenTo(chart) {
@@ -123,7 +124,8 @@ async function listenTo(chart) {
   reading = null;
   stopSound();
   if (data) {
-    startPlayer(data, cutOff ? `${CUT_OFF} ` : "");
+    lastRead = { chart, data, warning: cutOff ? `${CUT_OFF} ` : "" };
+    startPlayer(data, lastRead.warning);
   } else {
     tell(`${error} Press Escape to close.`);
   }
@@ -144,7 +146,17 @@ document.addEventListener(
   true,
 );
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message.type === "get-state") {
+    reply({ charts: findCharts().length, last: lastRead && wantedSummary(lastRead.data) });
+    return;
+  }
+  reply(true);
+  if (message.type === "replay" && lastRead) {
+    reading = null;
+    openPlayer(lastRead.chart);
+    startPlayer(lastRead.data, lastRead.warning);
+  }
   if (message.type === "listen-to-clicked") {
     // If our script was only just added, we missed the click. Go by the address.
     const bySource = [...document.images].find(

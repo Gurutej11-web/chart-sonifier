@@ -1,0 +1,107 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #14213d);
+  --text: light-dark(#14213d, #ffffff);
+  --quiet: light-dark(#4a5468, #c5cde0);
+  --line: light-dark(#6b7488, #8d9abb);
+  --focus: light-dark(#14213d, #fca311);
+}
+
+body {
+  width: 340px;
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+main {
+  padding: 18px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+h2 {
+  margin: 22px 0 6px;
+  font-size: 16px;
+}
+
+p {
+  margin: 6px 0 12px;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+select,
+input,
+button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+}
+
+button {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main-button {
+  border-color: #fca311;
+  background: #fca311;
+  color: #14213d;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help {
+  margin: 4px 0 0;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+dl {
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  gap: 12px;
+}
+
+dt {
+  flex: 0 0 96px;
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+}
+
+details {
+  margin-top: 22px;
+}
+
+details summary {
+  cursor: pointer;
+}
