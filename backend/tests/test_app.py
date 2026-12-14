@@ -1,0 +1,70 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as server
+from extract import ExtractError, NotAChart, ServiceBusy
+from schema import ChartData
+
+CHARTS = Path(__file__).parents[2] / "test_charts"
+PNG = (CHARTS / "bar_fundraiser.png").read_bytes()
+CHART = ChartData.model_validate_json((CHARTS / "bar_fundraiser.json").read_text("utf-8"))
+
+client = TestClient(server.app)
+
+
+def upload(image=PNG):
+    return client.post("/extract-file", files={"file": ("chart.png", image)})
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    """Choose what extraction does: return a chart, or raise an error."""
+
+    def use(result):
+        async def fake(image):
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(server, "extract_chart", fake)
+
+    return use
+
+
+def test_health():
+    assert client.get("/health").json() == {"ok": True}
+
+
+def test_upload_returns_chart_stats_and_summary(gemini):
+    gemini(CHART)
+    response = upload()
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"chart", "stats", "summary"}
+    assert body["chart"]["title"] == "School fundraiser by grade"
+    assert body["stats"][0]["max"] == {"x": "Grade 12", "y": 2400, "also_at": []}
+    assert body["stats"][0]["change_pct"] == 100.0
+    assert "2,400 dollars" in body["summary"]
+
+
+@pytest.mark.parametrize(
+    "error, status", [(NotAChart(), 422), (ServiceBusy(), 503), (ExtractError(), 502)]
+)
+def test_errors_are_speakable(gemini, error, status):
+    gemini(error)
+    response = upload()
+    assert response.status_code == status
+    assert response.json() == {"error": str(error)}
+
+
+def test_real_checks_run_on_bad_files():
+    assert upload(b"hello").status_code == 415
+    assert upload(b"x" * (10 * 1024 * 1024 + 1)).status_code == 413
+
+
+def test_missing_file_gets_a_clear_error():
+    response = client.post("/extract-file")
+    assert response.status_code == 400
+    assert "error" in response.json()

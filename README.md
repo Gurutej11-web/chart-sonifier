@@ -29,6 +29,18 @@ Run the tests:
 pytest backend
 ```
 
+Start the server, then try it at http://localhost:8000/docs:
+
+```bash
+uvicorn app:app --app-dir backend --reload
+```
+
+Check how well it reads the sample charts. This uses your Gemini key:
+
+```bash
+python backend/extract.py test_charts
+```
+
 ## AI assistance
 
 This project was built with help from Claude, an AI coding assistant, which wrote code
