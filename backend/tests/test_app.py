@@ -54,11 +54,24 @@ def test_upload_returns_chart_stats_and_summary(gemini):
     response = upload()
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"chart", "stats", "summary"}
+    assert set(body) == {"chart", "stats", "summary", "spoken_points"}
     assert body["chart"]["title"] == "School fundraiser by grade"
     assert body["stats"][0]["max"] == {"x": "Grade 12", "y": 2400, "also_at": []}
     assert body["stats"][0]["change_pct"] == 100.0
     assert "2,400 dollars" in body["summary"]
+    assert body["spoken_points"][0][0] == "Grade 9: 1,200 dollars"
+
+
+def test_scatter_points_come_back_left_to_right(gemini):
+    points = [{"x": 3, "y": 9}, {"x": 1, "y": 5}]
+    gemini(
+        ChartData.model_validate(
+            {"chart_type": "scatter", "confidence": "high", "series": [{"points": points}]}
+        )
+    )
+    body = upload().json()
+    assert [p["x"] for p in body["chart"]["series"][0]["points"]] == [1, 3]
+    assert body["spoken_points"] == [["1: 5", "3: 9"]]
 
 
 @pytest.mark.parametrize(

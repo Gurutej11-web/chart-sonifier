@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from describe import SeriesStats, chart_stats, summarize
+from describe import SeriesStats, chart_stats, sort_points, spoken_points, summarize
 from extract import (
     MAX_IMAGE_BYTES,
     BadImage,
@@ -63,6 +63,7 @@ class ChartResponse(BaseModel):
     chart: ChartData
     stats: list[SeriesStats]
     summary: str
+    spoken_points: list[list[str]]  # one list per series, same order as the points
 
 
 # Every error has the same shape, {"error": "..."}, with a message the extension
@@ -98,7 +99,7 @@ async def read_chart(image: bytes, request: Request) -> ChartResponse:
     if chart is None:
         rate_limit.check(request.client.host if request.client else "unknown")
         try:
-            chart = await extract_chart(image)
+            chart = sort_points(await extract_chart(image))
         except NotAChart:
             cache.put(key, NotAChart)
             raise
@@ -106,7 +107,12 @@ async def read_chart(image: bytes, request: Request) -> ChartResponse:
         if chart.confidence != "low":
             cache.put(key, chart)
     stats = chart_stats(chart)
-    return ChartResponse(chart=chart, stats=stats, summary=summarize(chart, stats))
+    return ChartResponse(
+        chart=chart,
+        stats=stats,
+        summary=summarize(chart, stats),
+        spoken_points=spoken_points(chart),
+    )
 
 
 @app.get("/health")

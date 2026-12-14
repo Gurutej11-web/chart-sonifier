@@ -111,11 +111,23 @@ def _extreme(points: list[Point], value: float) -> Extreme:
     return Extreme(x=at[0], y=value, also_at=at[1:])
 
 
-def series_stats(chart_type: str, series: Series) -> SeriesStats:
-    points = series.points
+def left_to_right(chart_type: str, points: list[Point]) -> list[Point]:
+    """Scatter points can arrive in any order, so line them up by x."""
     if chart_type == "scatter" and not any(isinstance(p.x, str) for p in points):
-        points = sorted(points, key=lambda p: p.x)
+        return sorted(points, key=lambda p: p.x)
+    return points
 
+
+def sort_points(chart: ChartData) -> ChartData:
+    series = [
+        s.model_copy(update={"points": left_to_right(chart.chart_type, s.points)})
+        for s in chart.series
+    ]
+    return chart.model_copy(update={"series": series})
+
+
+def series_stats(chart_type: str, series: Series) -> SeriesStats:
+    points = left_to_right(chart_type, series.points)
     ordered = is_ordered(chart_type, points)
     first, last = points[0], points[-1]
     # One scatter dot vs. another isn't a "change", so only lines and ordered bars.
@@ -347,3 +359,15 @@ def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
     for name, s in list(zip(names, stats))[:shown]:
         parts.append(f"{name}: {describe_series(chart, s)}")
     return " ".join(parts)
+
+
+def spoken_points(chart: ChartData) -> list[list[str]]:
+    """What to say at each point, like "March: 42,000 dollars", for every series.
+
+    The extension reads these out as they are, so the rules for numbers and units
+    only live here.
+    """
+    return [
+        [f"{say_x(p.x)}: {say_value(p.y, chart.y_unit)}" for p in s.points]
+        for s in chart.series
+    ]
