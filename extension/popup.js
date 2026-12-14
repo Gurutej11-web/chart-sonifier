@@ -39,6 +39,7 @@ async function tellPageAndClose(type) {
 
 $("listen").addEventListener("click", () => tellPageAndClose("listen-to-nearest"));
 $("replay").addEventListener("click", () => tellPageAndClose("replay"));
+$("open-data").addEventListener("click", () => tellPageAndClose("open-data"));
 
 // ---- Settings ----
 

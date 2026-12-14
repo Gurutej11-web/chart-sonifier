@@ -143,9 +143,24 @@ async function askBackend(path, body) {
   return { error: TOO_SLOW };
 }
 
+// ---- The data page ----
+
+// Opens the table in a new tab. The chart goes through Chrome's session storage,
+// which stays in memory and is wiped when the browser closes. Only the newest chart
+// is kept, because the space is limited.
+async function openDataPage({ chart, summary, picture, warning }, tab) {
+  await chrome.storage.session.clear();
+  await chrome.storage.session.set({ chart, summary, warning });
+  // A huge picture might not fit. The table still works without it.
+  await chrome.storage.session.set({ picture }).catch(() => {});
+  await chrome.tabs.create({ url: "data.html", openerTabId: tab.id, index: tab.index + 1 });
+  return true;
+}
+
 const HANDLERS = {
   "download-image": (message) => downloadImage(message.url),
   screenshot: (message, tab) => takeScreenshot(tab, message),
+  "open-data": openDataPage,
   "read-chart": (message) => askBackend("/extract", { data_url: message.dataUrl }),
   ask: ({ chart, question, series }) => askBackend("/ask", { chart, question, series }),
 };

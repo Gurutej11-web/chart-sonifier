@@ -1,0 +1,219 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --quiet: light-dark(#595959, #b4b4b4);
+  --line: light-dark(#767676, #8c8c8c);
+  --grid: light-dark(#e4e4e4, #343434);
+  --button: light-dark(#14213d, #fca311);
+  --button-text: light-dark(#ffffff, #14213d);
+
+  /* These stay apart for people with color blindness, in this order. */
+  --series-0: light-dark(#257de0, #338ced);
+  --series-1: light-dark(#f47230, #e76624);
+  --series-2: light-dark(#00b894, #00a888);
+  --series-3: light-dark(#f2a600, #d28e05);
+  --series-4: light-dark(#ee7fac, #e24d8b);
+  --series-5: light-dark(#008a17, #0aac23);
+  --series-6: light-dark(#6a4ce2, #9887ef);
+  --series-7: light-dark(#ec4647, #eb6263);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 17px/1.55 system-ui, sans-serif;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 36px 0 8px;
+  font-size: 21px;
+}
+
+p {
+  max-width: 70ch;
+  margin: 8px 0;
+}
+
+.warning {
+  padding: 10px 14px;
+  border: 2px solid var(--text);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--button);
+  border-radius: 8px;
+  background: var(--button);
+  color: var(--button-text);
+  font: 600 16px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--button);
+  outline-offset: 3px;
+}
+
+.table-box {
+  max-height: 70vh;
+  overflow: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+caption {
+  padding: 0 0 8px;
+  color: var(--quiet);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+}
+
+thead th {
+  border-bottom: 2px solid var(--line);
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 32px;
+  margin-top: 16px;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+#original {
+  max-width: 100%;
+  height: auto;
+}
+
+#redrawn svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.legend li::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--color);
+}
+
+/* ---- The redrawn chart ---- */
+
+svg text {
+  fill: var(--quiet);
+  font: 13px system-ui, sans-serif;
+}
+
+.grid {
+  stroke: var(--grid);
+}
+
+.axis {
+  stroke: var(--line);
+}
+
+.bar {
+  fill: var(--color);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot {
+  fill: var(--color);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.mark:hover {
+  opacity: 0.75;
+}
+
+/* High contrast mode replaces colors, so keep the ones that tell series apart. */
+@media (forced-colors: active) {
+  svg,
+  .legend li::before {
+    forced-color-adjust: none;
+  }
+}

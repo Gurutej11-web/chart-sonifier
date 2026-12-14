@@ -7,7 +7,7 @@
 const HINT =
   "Press Space to play it again, arrow keys to explore, Q to ask a question, H to hear all the keys, and Escape to close.";
 const ALL_KEYS =
-  "Space plays or pauses. Left and Right move between points. Home and End go to the first and last point. Up and Down switch series. S repeats the summary. Q asks a question. V changes the voice. Escape closes the player.";
+  "Space plays or pauses. Left and Right move between points. Home and End go to the first and last point. Up and Down switch series. S repeats the summary. Q asks a question. T opens the data as a table. V changes the voice. Escape closes the player.";
 
 const panel = document.createElement("div");
 panel.className = "chart-sonifier-panel";
@@ -185,6 +185,17 @@ function switchSeries(by) {
   tell(`${name}. ${spoken[next][player.point]}`, TONE_FIRST);
 }
 
+// Shows the data as a table in a new tab, where the screen reader's own table keys
+// work. They can't work in here, because the player takes the arrow keys.
+async function openData(data, warning) {
+  stopSound();
+  hush();
+  const { chart, summary, picture } = data;
+  const message = { type: "open-data", chart, summary, picture, warning };
+  const opened = await chrome.runtime.sendMessage(message).catch(() => false);
+  if (!opened) tell("Couldn't open the table. Reload the page and try again.");
+}
+
 const KEYS = {
   ArrowRight: () => step(1),
   ArrowLeft: () => step(-1),
@@ -203,6 +214,9 @@ const KEYS = {
     tell(settings.useBrowserVoice ? "Browser voice on." : "Screen reader voice on.");
   },
   q: () => openQuestion(), // from ask.js, which loads after this file
+  t: () => {
+    if (player.data) openData(player.data, player.warning);
+  },
   h: () => {
     stopSound();
     tell(ALL_KEYS);

@@ -58,6 +58,10 @@ button {
   cursor: pointer;
 }
 
+#open-data {
+  margin-top: 8px;
+}
+
 .main-button {
   border-color: #fca311;
   background: #fca311;

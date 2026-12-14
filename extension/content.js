@@ -100,9 +100,11 @@ async function listenTo(chart) {
   let error = "Couldn't read this chart.";
   let data = null;
   let cutOff = false;
+  let picture = "";
   try {
     const capture = await captureChart(chart);
     cutOff = capture.cutOff;
+    picture = capture.dataUrl;
     if (capture.dataUrl) {
       const reply = await chrome.runtime.sendMessage({
         type: "read-chart",
@@ -124,6 +126,7 @@ async function listenTo(chart) {
   reading = null;
   stopSound();
   if (data) {
+    data.picture = picture;
     lastRead = { chart, data, warning: cutOff ? `${CUT_OFF} ` : "" };
     startPlayer(data, lastRead.warning);
   } else {
@@ -157,6 +160,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     openPlayer(lastRead.chart);
     startPlayer(lastRead.data, lastRead.warning);
   }
+  if (message.type === "open-data" && lastRead) openData(lastRead.data, lastRead.warning);
   if (message.type === "listen-to-clicked") {
     // If our script was only just added, we missed the click. Go by the address.
     const bySource = [...document.images].find(
