@@ -4,7 +4,10 @@
 // role="application" matters here. Screen readers normally keep the arrow keys and
 // letters for themselves. Inside an application, they pass them through to us.
 
-const HINT = "Press Space to play it again, arrow keys to explore, and Escape to close.";
+const HINT =
+  "Press Space to play it again, arrow keys to explore, Q to ask a question, H to hear all the keys, and Escape to close.";
+const ALL_KEYS =
+  "Space plays or pauses. Left and Right move between points. Home and End go to the first and last point. Up and Down switch series. S repeats the summary. Q asks a question. V changes the voice. Escape closes the player.";
 
 const panel = document.createElement("div");
 panel.className = "chart-sonifier-panel";
@@ -44,6 +47,7 @@ function tell(text, delay) {
 
 function openPlayer(chart) {
   stopSound();
+  closeQuestion();
   if (panel.hidden) {
     const focused = document.activeElement;
     // With nothing focused, going back to the chart keeps the student's place.
@@ -61,6 +65,7 @@ function closePlayer() {
   if (panel.hidden) return;
   hush();
   stopSound();
+  closeQuestion();
   const focusWasOurs = panel.contains(document.activeElement);
   panel.hidden = true;
   // Don't pull the focus back if the student has already moved somewhere else.
@@ -197,11 +202,24 @@ const KEYS = {
     saveSetting("useBrowserVoice", !settings.useBrowserVoice);
     tell(settings.useBrowserVoice ? "Browser voice on." : "Screen reader voice on.");
   },
-  Escape: closePlayer,
+  q: () => openQuestion(), // from ask.js, which loads after this file
+  h: () => {
+    stopSound();
+    tell(ALL_KEYS);
+  },
+  Escape: () => {
+    if (questionForm.hidden) return closePlayer();
+    closeQuestion();
+    tell("Back to the chart.");
+  },
 };
 
 panel.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target === questionBox && event.key !== "Escape") {
+    event.stopPropagation(); // typing, so leave every letter alone
+    return;
+  }
   const onButton = event.target.closest("button");
   if (onButton && [" ", "Enter"].includes(event.key)) return; // let it be pressed
   const action = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];

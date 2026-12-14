@@ -241,6 +241,12 @@ function playPoint(chart, seriesIndex, pointIndex) {
   );
 }
 
+// A short beep that means "the microphone is on, go ahead".
+function playBeep() {
+  const beep = { frequency: frequencyOf(81), side: 0, length: 0.15 };
+  return play((output, start) => playNote(audio, output, INSTRUMENTS[0], beep, start));
+}
+
 // A quiet pulse while the chart is being read, so silence never leaves the
 // student wondering if anything is happening. The next sound replaces it.
 const WAITING_SOUND = { wave: "sine", volume: 0.12 };

@@ -3,7 +3,7 @@
 
 importScripts("settings.js");
 
-const CONTENT_FILES = ["settings.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "content.js"];
+const CONTENT_FILES = ["settings.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "ask.js", "content.js"];
 
 // Send a message to the page. Tabs that were already open when the extension was
 // installed don't have our scripts yet, so add them first if nobody answers.
@@ -117,21 +117,23 @@ const TOO_SLOW = "The chart reader is taking too long. Try again in a minute.";
 
 const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-async function readChart(dataUrl) {
+// Sends JSON to the backend and gives back its answer, or { error } with a message
+// that's ready to be spoken.
+async function askBackend(path, body) {
   await settingsLoaded;
   const giveUpAt = Date.now() + GIVE_UP_AFTER * 1000;
   while (Date.now() < giveUpAt) {
     try {
-      const response = await fetch(`${settings.server}/extract`, {
+      const response = await fetch(`${settings.server}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data_url: dataUrl }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(TRY_SECONDS * 1000),
       });
       const reply = await response.json().catch(() => null);
-      if (response.ok && reply?.summary) return reply;
+      if (response.ok && reply) return reply;
       if (reply?.error) return { error: reply.error };
-      // Our backend always answers with one of those two. Anything else is Render's
+      // Our backend always answers with JSON or an error message. Anything else is Render's
       // own "waking up" page.
       await pause(WAKING_PAUSE);
     } catch (error) {
@@ -144,7 +146,8 @@ async function readChart(dataUrl) {
 const HANDLERS = {
   "download-image": (message) => downloadImage(message.url),
   screenshot: (message, tab) => takeScreenshot(tab, message),
-  "read-chart": (message) => readChart(message.dataUrl),
+  "read-chart": (message) => askBackend("/extract", { data_url: message.dataUrl }),
+  ask: ({ chart, question, series }) => askBackend("/ask", { chart, question, series }),
 };
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
