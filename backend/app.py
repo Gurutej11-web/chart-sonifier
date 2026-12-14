@@ -4,6 +4,7 @@ Run it from the repo root:  uvicorn app:app --app-dir backend --reload
 Then try it at http://localhost:8000/docs
 """
 
+import asyncio
 from typing import Optional
 
 from fastapi import FastAPI, Request, UploadFile
@@ -29,6 +30,7 @@ from schema import ChartData
 app = FastAPI(title="Chart Sonifier")
 cache = Cache()
 rate_limit = rate_limit_from_env()
+in_progress: dict[str, asyncio.Task] = {}  # images being read right now
 
 # A 10 MB image grows by a third as base64, plus a little room for the rest.
 MAX_BODY_BYTES = MAX_IMAGE_BYTES * 4 // 3 + 10_000
@@ -91,21 +93,38 @@ async def refuse_huge_requests(request: Request, call_next):
     return await call_next(request)
 
 
-async def read_chart(image: bytes, request: Request) -> ChartResponse:
+async def read_and_remember(image: bytes, key: str) -> ChartData:
+    try:
+        chart = sort_points(await extract_chart(image))
+    except NotAChart:
+        cache.put(key, NotAChart)
+        raise
+    # Shaky readings aren't kept, so trying again can do better.
+    if chart.confidence != "low":
+        cache.put(key, chart)
+    return chart
+
+
+async def find_chart(image: bytes, request: Request) -> ChartData:
     key = image_key(image)
-    chart = cache.get(key)
-    if chart is NotAChart:
+    known = cache.get(key)
+    if known is NotAChart:
         raise NotAChart()
-    if chart is None:
+    if known:
+        return known
+
+    if key not in in_progress:
         rate_limit.check(request.client.host if request.client else "unknown")
-        try:
-            chart = sort_points(await extract_chart(image))
-        except NotAChart:
-            cache.put(key, NotAChart)
-            raise
-        # Shaky readings aren't kept, so trying again can do better.
-        if chart.confidence != "low":
-            cache.put(key, chart)
+        task = asyncio.create_task(read_and_remember(image, key))
+        in_progress[key] = task
+        task.add_done_callback(lambda _: in_progress.pop(key, None))
+    # shield: if this visitor gives up waiting, the reading still finishes, and
+    # their next try gets the answer without paying for it again.
+    return await asyncio.shield(in_progress[key])
+
+
+async def read_chart(image: bytes, request: Request) -> ChartResponse:
+    chart = await find_chart(image, request)
     stats = chart_stats(chart)
     return ChartResponse(
         chart=chart,

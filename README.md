@@ -55,6 +55,24 @@ There are three ways to listen to a chart:
 - Press **Alt+Shift+C** (Option+Shift+C on a Mac) for the focused or largest chart
 - Right-click it and choose **Listen to this chart**
 
+The chart player opens, reads a summary, then plays the chart. Higher notes are higher
+values, and the sound moves from your left ear to your right ear, so use headphones.
+
+| Key | What it does |
+| --- | --- |
+| Space | Play, pause or carry on |
+| Left / Right | Previous or next point: hear its tone, then its value |
+| Home / End | First or last point |
+| Up / Down | Switch between lines or bar colors, or pick all of them |
+| S | Repeat the summary |
+| V | Switch between your screen reader's voice and the browser's voice |
+| Escape | Stop and go back to where you were |
+
+Lines play as one sliding sound and bars as separate notes. A bright tick marks the
+highest point and a dull tick marks the lowest.
+
+**No screen reader?** Press V once, or you won't hear any speech.
+
 It finds charts that are images, canvases or inline SVGs. It can't yet see charts inside
 iframes. A chart's picture is only sent to the backend when you choose to listen to it.
 

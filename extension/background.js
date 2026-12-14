@@ -102,20 +102,30 @@ async function takeScreenshot(tab, { left, top, width, height, pageWidth }) {
 
 const CANT_CONNECT = "Can't reach the chart reader. Check your internet connection and try again.";
 
+// Chrome can shut down the service worker if one request takes over 30 seconds.
+// So give up before that and ask again. The backend keeps reading in the
+// meantime, and gives the next try the same answer.
+const TRY_SECONDS = 25;
+const TRIES = 3;
+const TOO_SLOW = "The chart reader is taking too long. Try again in a minute.";
+
 async function readChart(dataUrl) {
-  let response;
-  try {
-    response = await fetch(`${BACKEND}/extract`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data_url: dataUrl }),
-    });
-  } catch {
-    return { error: CANT_CONNECT };
+  for (let i = 0; i < TRIES; i++) {
+    try {
+      const response = await fetch(`${BACKEND}/extract`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data_url: dataUrl }),
+        signal: AbortSignal.timeout(TRY_SECONDS * 1000),
+      });
+      const reply = await response.json().catch(() => ({}));
+      if (response.ok && reply.summary) return reply;
+      return { error: reply.error || "Couldn't read this chart." };
+    } catch (error) {
+      if (error.name !== "TimeoutError") return { error: CANT_CONNECT };
+    }
   }
-  const reply = await response.json().catch(() => ({}));
-  if (response.ok && reply.summary) return reply;
-  return { error: reply.error || "Couldn't read this chart." };
+  return { error: TOO_SLOW };
 }
 
 const HANDLERS = {

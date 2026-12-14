@@ -1,6 +1,8 @@
+import asyncio
 import base64
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -159,3 +161,28 @@ def test_rate_limit_is_speakable_and_cached_charts_still_work(gemini):
 
 def test_huge_requests_are_refused_early():
     assert client.post("/extract", content=b"x" * 14_000_000).status_code == 413
+
+
+def test_two_requests_at_once_share_one_reading(monkeypatch):
+    calls = []
+
+    async def slow(image):
+        calls.append(image)
+        await asyncio.sleep(0.05)
+        return CHART
+
+    monkeypatch.setattr(server, "extract_chart", slow)
+
+    async def go():
+        transport = httpx.ASGITransport(app=server.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as web:
+            send = lambda: web.post("/extract-file", files={"file": ("a.png", PNG)})
+            # The first visitor gives up early. The second still gets the answer.
+            impatient = asyncio.create_task(send())
+            await asyncio.sleep(0.02)
+            impatient.cancel()
+            return await send()
+
+    assert asyncio.run(go()).status_code == 200
+    assert len(calls) == 1
+    assert server.in_progress == {}

@@ -91,6 +91,10 @@ async function listenTo(chart) {
   openPlayer(chart);
   tell("Reading chart…");
   playWaiting();
+  // Words now and then too, since a screen reader user may have the sound low.
+  const reminder = setInterval(() => {
+    if (reading === chart && player.chart === chart) speak("Still reading…");
+  }, 8000);
 
   let error = "Couldn't read this chart.";
   let data = null;
@@ -112,6 +116,7 @@ async function listenTo(chart) {
     // Happens when the extension was updated while this page was open.
     error = "Something went wrong. Reload the page and try again.";
   }
+  clearInterval(reminder);
 
   // The student closed the player or picked another chart while we waited.
   if (reading !== chart || player.chart !== chart) return;
