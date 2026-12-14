@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import FastAPI, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from classify import SURE, classify
 from describe import (
@@ -33,6 +33,7 @@ from extract import (
 )
 from fetch import BadAddress, DownloadFailed, decode_data_url, download_image
 from limits import Cache, DailyLimit, TooManyRequests, image_key, rate_limit_from_env
+from qa import answer_question
 from schema import ChartData
 
 app = FastAPI(title="Chart Sonifier")
@@ -76,6 +77,14 @@ class ChartResponse(BaseModel):
     summary: str
     short_summary: str
     spoken_points: list[list[str]]  # one list per series, same order as the points
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chart: ChartData
+    question: str = Field(min_length=1, max_length=300)
+    series: Optional[int] = Field(default=None, ge=0)  # the one the student is on
 
 
 # Every error has the same shape, {"error": "..."}, with a message the extension
@@ -172,3 +181,11 @@ async def extract_file(file: UploadFile, request: Request) -> ChartResponse:
     """Upload an image. Used for testing and the demo page."""
     # One byte past the limit is enough to know it's too big.
     return await read_chart(await file.read(MAX_IMAGE_BYTES + 1), request)
+
+
+# Not "async", so a long calculation can't hold up everyone else's requests.
+@app.post("/ask")
+def ask(body: Question) -> dict[str, str]:
+    """Answer a question about a chart that was already read. Doesn't use AI."""
+    selected = body.series if (body.series or 0) < len(body.chart.series) else None
+    return {"answer": answer_question(body.chart, body.question, selected)}

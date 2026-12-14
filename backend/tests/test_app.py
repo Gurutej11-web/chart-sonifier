@@ -228,3 +228,18 @@ def test_only_a_sure_classifier_can_turn_a_picture_away(
     assert len(gemini.calls) == calls
     if calls:
         assert gemini.hints == [None]
+
+
+def ask(**body):
+    return client.post("/ask", json={"chart": CHART.model_dump(), **body})
+
+
+def test_ask():
+    reply = ask(question="Who raised the most?")
+    assert reply.json() == {"answer": "The highest value is 2,400 dollars in Grade 12."}
+    assert ask(question="Who raised the most?", series=99).json() == reply.json()
+
+
+@pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "a" * 301}, {"question": "hi", "series": -1}])
+def test_ask_refuses_bad_requests(body):
+    assert ask(**body).status_code == 400
