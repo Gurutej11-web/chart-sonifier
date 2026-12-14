@@ -103,23 +103,44 @@ async function listenForQuestion() {
   recognizer.lang = "en-US";
   let problem = MICROPHONE_PROBLEMS["no-speech"];
 
+  // The first time, Chrome waits for the student to allow the microphone. Say so,
+  // because silence would sound like nothing happened.
+  const stillOurs = () => listening === recognizer;
+  const reminder = setTimeout(() => {
+    if (stillOurs()) tell("Waiting for the microphone. If Chrome asks, choose Allow.");
+  }, 2500);
+  const giveUp = setTimeout(() => {
+    if (!stillOurs()) return;
+    problem = "The microphone didn't start. You can type your question instead.";
+    recognizer.abort();
+  }, 30000);
+  const started = () => {
+    clearTimeout(reminder);
+    clearTimeout(giveUp);
+  };
+
   // Chrome asks for permission first, so beep only once it's really listening.
   recognizer.onaudiostart = () => {
+    started();
+    if (!stillOurs()) return;
+    hush();
     panelText.textContent = "Listening…";
     playBeep();
   };
   recognizer.onerror = (event) => {
+    if (event.error === "aborted") return; // we stopped it ourselves
     problem = MICROPHONE_PROBLEMS[event.error] ?? "I couldn't hear that. Try typing it instead.";
   };
   recognizer.onresult = (event) => {
-    if (listening !== recognizer) return;
+    if (!stillOurs()) return;
     const question = event.results[0][0].transcript.trim().slice(0, 300);
     listening = null;
     // Repeat what was heard, so the student knows if it was misheard.
     if (question) askQuestion(question, `You asked: ${question}. `);
   };
   recognizer.onend = () => {
-    if (listening !== recognizer) return; // it worked, or the student moved on
+    started();
+    if (!stillOurs()) return; // it worked, or the student moved on
     listening = null;
     questionBox.focus();
     tell(problem);

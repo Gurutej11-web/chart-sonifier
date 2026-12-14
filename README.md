@@ -8,6 +8,8 @@ To a screen reader, most charts are just "image" or "line graph". Chart Sonifier
 real numbers off the picture, plays them as rising and falling tones, and lets you explore
 every point with the keyboard. The website doesn't have to do anything.
 
+![A temperature chart with a Listen button in its corner. The chart player is open, with a typed question: When was it hottest?](docs/player.png)
+
 Built solo for LaunchHacks V (December 2026).
 
 ## What it does
