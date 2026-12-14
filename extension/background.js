@@ -19,3 +19,25 @@ async function sendToPage(tabId, message) {
     }
   }
 }
+
+// ---- Right-click menu and keyboard shortcut ----
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: "listen-to-chart",
+    title: "Listen to this chart",
+    // "page" and "link" are here because Chrome doesn't count canvas and SVG
+    // charts, or charts inside links, as images.
+    contexts: ["image", "page", "link"],
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (tab?.id) sendToPage(tab.id, { type: "listen-to-clicked", src: info.srcUrl || "" });
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "listen-to-chart" && tab?.id) {
+    sendToPage(tab.id, { type: "listen-to-nearest" });
+  }
+});

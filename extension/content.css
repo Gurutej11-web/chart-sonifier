@@ -37,3 +37,30 @@
     border-color: ButtonText;
   }
 }
+
+.chart-sonifier-status.chart-sonifier-status {
+  all: initial;
+  position: fixed;
+  z-index: 2147483001;
+  right: 16px;
+  bottom: 16px;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 32px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 14px 18px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: #14213d;
+  color: #fff;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+/* Stays in the page while empty, because screen readers only notice changes in
+   a message box that was already there. */
+.chart-sonifier-status.chart-sonifier-status:empty {
+  padding: 0;
+  border: 0;
+  width: 1px;
+  height: 1px;
+}

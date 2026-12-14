@@ -1,4 +1,5 @@
-// Runs on every page. Puts a Listen button on each chart.
+// Runs on every page. Puts a Listen button on each chart, and reads a chart when
+// the student picks one.
 
 const buttons = new Map(); // chart element -> its Listen button
 
@@ -13,6 +14,12 @@ function addButton(chart) {
 
   // Right after the chart, so Tab reaches it at the right moment. A button can't
   // go inside a link or another button, and <picture> only allows images.
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    // Only real clicks count, so a web page can't press the button itself.
+    if (event.isTrusted) listenTo(chart);
+  });
   const outer = chart.closest("a, button, picture") || chart;
   outer.after(button);
   buttons.set(chart, button);
@@ -53,7 +60,7 @@ function scanSoon() {
 }
 
 function isOurs(node) {
-  return node instanceof Element && node.matches(".chart-sonifier-button");
+  return node instanceof Element && node.matches(".chart-sonifier-button, .chart-sonifier-status");
 }
 
 new MutationObserver((changes) => {
@@ -71,5 +78,56 @@ new MutationObserver((changes) => {
 new ResizeObserver(scanSoon).observe(document.body);
 // "load" doesn't bubble, but it can be caught on the way down.
 document.addEventListener("load", scanSoon, true);
+
+// ---- Reading a chart ----
+
+// A small message box. role="status" makes screen readers speak what's in it.
+const status = document.createElement("div");
+status.className = "chart-sonifier-status";
+status.setAttribute("role", "status");
+document.body.append(status);
+
+function say(text) {
+  status.textContent = text;
+}
+
+let reading = null; // the chart being read right now
+
+async function listenTo(chart) {
+  if (reading === chart) return; // already on it
+  reading = chart;
+  say("Reading chart…");
+  const reply = await chrome.runtime.sendMessage({ type: "read-chart" });
+  if (reading !== chart) return; // the student has moved on to another chart
+  reading = null;
+  say(reply.error || reply.summary);
+}
+
+// Remember where the last right-click was, because Chrome doesn't tell us.
+let lastRightClick = null;
+document.addEventListener(
+  "contextmenu",
+  (event) => {
+    lastRightClick = chartAtPoint(event.clientX, event.clientY);
+  },
+  true,
+);
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message.type === "listen-to-clicked") {
+    // If our script was only just added, we missed the click. Go by the address.
+    const bySource = [...document.images].find(
+      (image) => message.src && image.currentSrc === message.src,
+    );
+    const chart = lastRightClick || bySource;
+    if (chart) listenTo(chart);
+    else say("There's no chart there.");
+  }
+  if (message.type === "listen-to-nearest") {
+    const chart = bestChart();
+    if (chart) listenTo(chart);
+    else say("No charts found on this page.");
+  }
+});
 
 scan();

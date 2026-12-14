@@ -141,3 +141,61 @@ function chartName(element) {
 function shorten(text, limit = 100) {
   return text.length <= limit ? text : text.slice(0, limit).replace(/\s+\S*$/, "") + "…";
 }
+
+// Right-click and the shortcut let the student choose, so they accept any image
+// that isn't tiny, even if it doesn't look like a chart to us.
+function canListenTo(element) {
+  const box = element.getBoundingClientRect();
+  return box.width >= 50 && box.height >= 50 && isVisible(element);
+}
+
+// The chart at a spot on the page, even with something transparent on top of it.
+function chartAtPoint(x, y) {
+  for (const element of document.elementsFromPoint(x, y)) {
+    const image = element.closest("svg, img, canvas");
+    const outermost = image?.closest("svg") ? outerSvg(image) : image;
+    if (outermost && canListenTo(outermost)) return outermost;
+  }
+  return null;
+}
+
+function outerSvg(element) {
+  let svg = element.closest("svg");
+  while (svg.parentElement?.closest("svg")) svg = svg.parentElement.closest("svg");
+  return svg;
+}
+
+function visibleArea(element) {
+  const box = element.getBoundingClientRect();
+  const width = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
+  const height = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
+// How many steps up the page you have to go from the focus to reach a shared
+// parent. Fewer steps means the chart is closer to where the student is.
+function stepsFromFocus(chart, focused) {
+  let steps = 0;
+  for (let parent = focused; parent; parent = parent.parentElement) {
+    if (parent.contains(chart)) return steps;
+    steps += 1;
+  }
+  return Infinity;
+}
+
+// For the keyboard shortcut: the chart nearest the focus, or else the biggest one
+// on screen, or else the first one on the page.
+function bestChart() {
+  const charts = findCharts();
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && charts.length) {
+    const steps = charts.map((chart) => stepsFromFocus(chart, focused));
+    const fewest = Math.min(...steps);
+    const nearest = charts.filter((_, i) => steps[i] === fewest);
+    // If every chart is equally far away, the focus doesn't tell us anything.
+    if (nearest.length === 1) return nearest[0];
+  }
+  const onScreen = charts.filter((chart) => visibleArea(chart) > 0);
+  onScreen.sort((a, b) => visibleArea(b) - visibleArea(a));
+  return onScreen[0] || charts[0] || null;
+}
