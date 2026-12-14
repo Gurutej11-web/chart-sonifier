@@ -1,3 +1,4 @@
+import base64
 from pathlib import Path
 
 import pytest
@@ -68,3 +69,34 @@ def test_missing_file_gets_a_clear_error():
     response = client.post("/extract-file")
     assert response.status_code == 400
     assert "error" in response.json()
+
+
+def test_extract_takes_a_data_url(gemini):
+    gemini(CHART)
+    data_url = "data:image/png;base64," + base64.b64encode(PNG).decode()
+    response = client.post("/extract", json={"data_url": data_url})
+    assert response.status_code == 200
+    assert response.json()["chart"]["title"] == CHART.title
+
+
+def test_extract_downloads_a_url(gemini, monkeypatch):
+    gemini(CHART)
+
+    async def fake_download(url):
+        assert url == "https://charts.example/a.png"
+        return PNG
+
+    monkeypatch.setattr(server, "download_image", fake_download)
+    response = client.post("/extract", json={"url": "https://charts.example/a.png"})
+    assert response.status_code == 200
+
+
+def test_extract_refuses_private_addresses():
+    response = client.post("/extract", json={"url": "http://127.0.0.1/secret"})
+    assert response.status_code == 400
+    assert response.json() == {"error": "That image address can't be used."}
+
+
+@pytest.mark.parametrize("body", [{}, {"url": "https://a.b", "data_url": "data:"}, {"x": 1}])
+def test_extract_needs_exactly_one_source(body):
+    assert client.post("/extract", json=body).status_code == 400

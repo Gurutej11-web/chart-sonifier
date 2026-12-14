@@ -4,10 +4,12 @@ Run it from the repo root:  uvicorn app:app --app-dir backend --reload
 Then try it at http://localhost:8000/docs
 """
 
+from typing import Optional
+
 from fastapi import FastAPI, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from describe import SeriesStats, chart_stats, summarize
 from extract import (
@@ -20,17 +22,33 @@ from extract import (
     ServiceBusy,
     extract_chart,
 )
+from fetch import BadAddress, DownloadFailed, decode_data_url, download_image
 from schema import ChartData
 
 app = FastAPI(title="Chart Sonifier")
 
 ERROR_STATUS = {
+    BadAddress: 400,
     BadImage: 415,
+    DownloadFailed: 502,
     ImageTooBig: 413,
     NotAChart: 422,
     NotConfigured: 503,
     ServiceBusy: 503,
 }
+
+
+class ImageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Optional[str] = None
+    data_url: Optional[str] = None
+
+    @model_validator(mode="after")
+    def exactly_one(self):
+        if bool(self.url) == bool(self.data_url):
+            raise ValueError("send either url or data_url")
+        return self
 
 
 class ChartResponse(BaseModel):
@@ -61,6 +79,14 @@ async def read_chart(image: bytes) -> ChartResponse:
 @app.get("/health")
 async def health():
     return {"ok": True}
+
+
+@app.post("/extract")
+async def extract(request: ImageRequest) -> ChartResponse:
+    """Read a chart from its web address, or from the image itself as a data URL."""
+    if request.data_url:
+        return await read_chart(decode_data_url(request.data_url))
+    return await read_chart(await download_image(request.url))
 
 
 @app.post("/extract-file")
