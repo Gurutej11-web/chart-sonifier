@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from classify import SURE, classify
+from classify import SURE, SURE_NOT_A_CHART, classify
 from describe import (
     SeriesStats,
     chart_stats,
@@ -134,11 +134,13 @@ async def find_chart(image: bytes, request: Request) -> ChartData:
 
     # Our own classifier looks first. It's free, so it can save a Gemini call.
     guess = await asyncio.to_thread(classify, image)
-    sure = guess is not None and guess.sureness >= SURE
-    if sure and guess.label == "not_a_chart":
-        cache.put(key, NotAChart)
-        raise NotAChart()
-    hint = guess.label if sure else None
+    hint = None
+    if guess and guess.label == "not_a_chart":
+        if guess.sureness >= SURE_NOT_A_CHART:
+            cache.put(key, NotAChart)
+            raise NotAChart()
+    elif guess and guess.sureness >= SURE:
+        hint = guess.label
 
     if key not in in_progress:
         rate_limit.check(request.client.host if request.client else "unknown")

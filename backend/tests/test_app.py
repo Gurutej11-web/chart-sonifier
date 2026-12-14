@@ -217,7 +217,7 @@ def test_classifier_passes_on_the_chart_type(gemini):
     assert gemini.hints == ["bar"]
 
 
-@pytest.mark.parametrize("sureness, status, calls", [(0.95, 422, 0), (0.6, 200, 1)])
+@pytest.mark.parametrize("sureness, status, calls", [(0.98, 422, 0), (0.95, 200, 1)])
 def test_only_a_sure_classifier_can_turn_a_picture_away(
     gemini, monkeypatch, sureness, status, calls
 ):

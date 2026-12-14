@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from shared import DATA, LABELS, MODEL_FILE, SURE
+from shared import DATA, LABELS, MODEL_FILE, SURE_NOT_A_CHART
 
 EPOCHS = 30
 BATCH = 128
@@ -135,10 +135,10 @@ def main():
     report("Charts inside slides", slide_chances, slides_y)
 
     # What the backend does with it: skip Gemini only when the model is very sure.
-    stopped = torch.cat([chances, slide_chances])[:, NOT_A_CHART] >= SURE
+    stopped = torch.cat([chances, slide_chances])[:, NOT_A_CHART] >= SURE_NOT_A_CHART
     real_chart = torch.cat([test_y, slides_y]) != NOT_A_CHART
-    print(f"\nWhen at least {SURE:.0%} sure it's not a chart:")
-    print(f"  real charts wrongly turned away: {(stopped & real_chart).sum()} of {real_chart.sum()}")
+    print(f"\nWhen at least {SURE_NOT_A_CHART:.0%} sure it's not a chart:")
+    print(f"  charts wrongly turned away: {(stopped & real_chart).sum()} of {real_chart.sum()}")
     print(f"  other pictures stopped: {stopped[~real_chart].float().mean():.1%}")
     save(model)
 

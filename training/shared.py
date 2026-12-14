@@ -11,4 +11,4 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 # Use the backend's own labels and image preparation, so the model sees exactly the
 # same kind of input in training as it does in real use.
-from classify import LABELS, SIZE, SURE, prepare  # noqa: E402, F401
+from classify import LABELS, SIZE, SURE_NOT_A_CHART, prepare  # noqa: E402, F401

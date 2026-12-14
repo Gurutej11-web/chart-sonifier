@@ -149,6 +149,31 @@ def draw_pie(ax):
 DRAW = {"bar": draw_bar, "line": draw_line, "scatter": draw_scatter, "pie": draw_pie}
 
 
+def web_style(ax, kind):
+    """How news and data websites draw charts: no box around them, faint gridlines,
+    and the names of the lines written next to them instead of in a legend."""
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_visible(random.random() < 0.7)
+    ax.tick_params(length=0, labelcolor=random.choice(["#555555", "#888888", "#333333"]))
+    ax.grid(axis=random.choice("yyx"), color="#cccccc", linestyle=random.choice([":", "--", "-"]), linewidth=0.7)
+    ending = random.choice(["%", " years", "k", " t", "", ""])
+    if random.random() < 0.6 and kind == "line":
+        ax.yaxis.set_major_formatter(lambda value, _: f"{value:g}{ending}")
+    if kind == "line" and random.random() < 0.8:
+        for line in ax.lines:
+            line.set(linewidth=random.uniform(0.8, 2.2), linestyle="-")
+            xs, ys = line.get_data()
+            ax.annotate(
+                f" {phrase(1, 2)}", (xs[-1], ys[-1]), color=line.get_color(),
+                fontsize=random.uniform(6, 11), va="center", annotation_clip=False,
+            )
+    for _ in range(random.choice([0, 0, 1, 2])):  # notes written on the chart
+        ax.text(
+            random.uniform(0.1, 0.7), random.uniform(0.2, 0.95), phrase(2, 4),
+            transform=ax.transAxes, fontsize=random.uniform(6, 13), color=random_hex(),
+        )
+
+
 def make_chart(kind):
     style = random.choice([["default"], ["default"], [random.choice(STYLES)]])
     with plt.style.context(style), warnings.catch_warnings():
@@ -164,9 +189,12 @@ def make_chart(kind):
         size = (random.uniform(4, 10), random.uniform(3, 6))
         fig, ax = plt.subplots(figsize=size, dpi=random.choice([60, 80, 110]))
         labelled = DRAW[kind](ax)
+        from_web = kind != "pie" and random.random() < 0.35
         if random.random() < 0.75:
             ax.set_title(phrase(2, 5), loc=random.choice(["center", "left"]))
-        if kind != "pie":
+        if from_web:
+            web_style(ax, kind)
+        elif kind != "pie":
             if random.random() < 0.6:
                 ax.set(xlabel=phrase(1, 2), ylabel=phrase(1, 2))
             grid = random.choice([None, "both", "y", "y"])
@@ -176,7 +204,7 @@ def make_chart(kind):
                 ax.spines[["top", "right"]].set_visible(False)
             if random.random() < 0.08:
                 ax.axis("off")
-        if labelled > 1 and random.random() < 0.8:
+        if labelled > 1 and random.random() < (0.3 if from_web else 0.8):
             ax.legend()
         if random.random() < 0.7:
             fig.tight_layout()

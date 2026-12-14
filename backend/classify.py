@@ -15,7 +15,10 @@ from pydantic import BaseModel
 LABELS = ["bar", "line", "scatter", "pie", "not_a_chart"]
 SIZE = 128  # the network looks at a 128 x 128 picture
 MAX_PIXELS = 40_000_000  # bigger images would need too much memory
-SURE = 0.9  # only act on guesses at least this sure
+SURE = 0.9  # only pass on a chart type if it's at least this sure
+# Turning away a real chart is much worse than wasting a Gemini call, so saying "that's
+# not a chart" takes more.
+SURE_NOT_A_CHART = 0.97
 MODEL_FILE = Path(__file__).parent / "chart_model.npz"
 
 
