@@ -1,7 +1,7 @@
 // The service worker. It has the permissions a page script doesn't, so it talks
 // to the backend and handles the right-click menu and the keyboard shortcut.
 
-const CONTENT_FILES = ["find.js", "capture.js", "content.js"];
+const CONTENT_FILES = ["find.js", "capture.js", "speak.js", "player.js", "content.js"];
 const BACKEND = "http://localhost:8000";
 
 // Send a message to the page. Tabs that were already open when the extension was

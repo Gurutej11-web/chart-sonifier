@@ -38,17 +38,17 @@
   }
 }
 
-.chart-sonifier-status.chart-sonifier-status {
+.chart-sonifier-panel.chart-sonifier-panel {
   all: initial;
   position: fixed;
   z-index: 2147483001;
   right: 16px;
   bottom: 16px;
   box-sizing: border-box;
-  max-width: min(420px, calc(100vw - 32px));
+  width: min(420px, calc(100vw - 32px));
   max-height: 50vh;
   overflow: auto;
-  padding: 14px 18px;
+  padding: 16px 18px;
   border: 2px solid #fff;
   border-radius: 10px;
   background: #14213d;
@@ -56,17 +56,48 @@
   font: 16px/1.5 system-ui, sans-serif;
 }
 
-/* Stays in the page while empty, because screen readers only notice changes in
-   a message box that was already there. */
-.chart-sonifier-status.chart-sonifier-status:empty {
-  padding: 0;
-  border: 0;
-  width: 1px;
-  height: 1px;
+.chart-sonifier-panel.chart-sonifier-panel[hidden] {
+  display: none;
 }
 
-/* Keeps our own buttons out of screenshots. */
+.chart-sonifier-panel.chart-sonifier-panel:focus,
+.chart-sonifier-panel.chart-sonifier-panel button:focus-visible {
+  outline: 3px solid #fca311;
+}
+
+.chart-sonifier-panel.chart-sonifier-panel p {
+  all: unset;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.chart-sonifier-panel.chart-sonifier-panel button {
+  all: unset;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Out of sight, but still there for screen readers. display: none would hide it
+   from them too. */
+.chart-sonifier-live.chart-sonifier-live {
+  all: initial;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keeps our own controls out of screenshots. Not visibility: hidden, because that
+   would take the keyboard focus away from the player. */
 .chart-sonifier-hide .chart-sonifier-button.chart-sonifier-button,
-.chart-sonifier-hide .chart-sonifier-status.chart-sonifier-status {
-  visibility: hidden;
+.chart-sonifier-hide .chart-sonifier-panel.chart-sonifier-panel {
+  opacity: 0;
 }

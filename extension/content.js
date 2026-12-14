@@ -60,7 +60,7 @@ function scanSoon() {
 }
 
 function isOurs(node) {
-  return node instanceof Element && node.matches(".chart-sonifier-button, .chart-sonifier-status");
+  return node instanceof Element && Boolean(node.closest("[class^='chart-sonifier-']"));
 }
 
 new MutationObserver((changes) => {
@@ -81,39 +81,50 @@ document.addEventListener("load", scanSoon, true);
 
 // ---- Reading a chart ----
 
-// A small message box. role="status" makes screen readers speak what's in it.
-const status = document.createElement("div");
-status.className = "chart-sonifier-status";
-status.setAttribute("role", "status");
-document.body.append(status);
-
-function say(text) {
-  status.textContent = text;
-}
+const CUT_OFF = "Part of this chart didn't fit on the screen, so some may be missing.";
 
 let reading = null; // the chart being read right now
 
 async function listenTo(chart) {
-  if (reading === chart) return; // already on it
+  if (reading === chart && player.chart === chart) return; // already on it
   reading = chart;
-  say("Reading chart…");
-  let message;
+  openPlayer(chart);
+  tell("Reading chart…");
+
+  let error = "Couldn't read this chart.";
+  let data = null;
+  let cutOff = false;
   try {
-    const { dataUrl, cutOff } = await captureChart(chart);
-    const reply =
-      dataUrl && (await chrome.runtime.sendMessage({ type: "read-chart", dataUrl }));
-    if (!dataUrl) message = "Couldn't get a picture of this chart.";
-    else message = reply?.error || reply?.summary || "Couldn't read this chart.";
-    if (cutOff && reply?.summary) {
-      message = `Part of this chart didn't fit on the screen, so some may be missing. ${message}`;
+    const capture = await captureChart(chart);
+    cutOff = capture.cutOff;
+    if (capture.dataUrl) {
+      const reply = await chrome.runtime.sendMessage({
+        type: "read-chart",
+        dataUrl: capture.dataUrl,
+      });
+      if (reply?.summary) data = reply;
+      else error = reply?.error || error;
+    } else {
+      error = "Couldn't get a picture of this chart.";
     }
   } catch {
     // Happens when the extension was updated while this page was open.
-    message = "Something went wrong. Reload the page and try again.";
+    error = "Something went wrong. Reload the page and try again.";
   }
-  if (reading !== chart) return; // the student has moved on to another chart
+
+  // The student closed the player or picked another chart while we waited.
+  if (reading !== chart || player.chart !== chart) return;
   reading = null;
-  say(message);
+  if (data) {
+    startPlayer(data, cutOff ? `${CUT_OFF} ` : "");
+  } else {
+    tell(`${error} Press Escape to close.`);
+  }
+}
+
+function noChart(message) {
+  openPlayer(null);
+  tell(`${message} Press Escape to close.`);
 }
 
 // Remember where the last right-click was, because Chrome doesn't tell us.
@@ -134,12 +145,12 @@ chrome.runtime.onMessage.addListener((message) => {
     );
     const chart = lastRightClick || bySource;
     if (chart) listenTo(chart);
-    else say("There's no chart there.");
+    else noChart("There's no chart there.");
   }
   if (message.type === "listen-to-nearest") {
     const chart = bestChart();
     if (chart) listenTo(chart);
-    else say("No charts found on this page.");
+    else noChart("No charts found on this page.");
   }
 });
 

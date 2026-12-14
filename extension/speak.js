@@ -1,0 +1,74 @@
+// Says things out loud, in one of two ways:
+//   - Through the student's own screen reader, by putting text in a "live region"
+//     that screen readers watch. This is the default, so they hear the voice and
+//     speed they're used to.
+//   - With the browser's built-in voice, for anyone without a screen reader.
+
+const voiceSettings = { useBrowserVoice: false };
+
+chrome.storage?.sync.get(voiceSettings).then((saved) => Object.assign(voiceSettings, saved));
+
+function setBrowserVoice(on) {
+  voiceSettings.useBrowserVoice = on;
+  chrome.storage?.sync.set({ useBrowserVoice: on });
+}
+
+const liveRegion = document.createElement("div");
+liveRegion.className = "chart-sonifier-live";
+// "assertive" drops the old message when a new one comes, so holding an arrow key
+// doesn't leave a long queue of values to sit through.
+liveRegion.setAttribute("aria-live", "assertive");
+liveRegion.setAttribute("aria-atomic", "true");
+document.body.append(liveRegion);
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Goes up every time something new is said, so old messages know to give up.
+let speechTurn = 0;
+
+function hush() {
+  speechTurn += 1;
+  speechSynthesis.cancel();
+  liveRegion.textContent = "";
+}
+
+// Says the text. The promise gives true when it's finished, or false if something
+// else was said (or hush was called) before it got to the end.
+async function speak(text) {
+  hush();
+  const turn = speechTurn;
+  await wait(60); // an emptied live region needs a moment, or a repeat is ignored
+  if (turn !== speechTurn) return false;
+
+  if (voiceSettings.useBrowserVoice) {
+    await speakWithBrowser(text, turn);
+  } else {
+    liveRegion.textContent = text;
+    // A web page can't tell when a screen reader is done, so estimate it.
+    await wait(speakingTime(text));
+  }
+  return turn === speechTurn;
+}
+
+// Around 190 words a minute, which is a typical starting speed. Students who
+// listen faster can press Space to skip ahead.
+function speakingTime(text) {
+  return 400 + (text.split(/\s+/).length / 190) * 60000;
+}
+
+async function speakWithBrowser(text, turn) {
+  // One sentence at a time, because Chrome can cut off long speech partway. Only
+  // splits where a capital letter follows, so "3.5" and "approx. 4" stay whole.
+  for (const sentence of text.split(/(?<=[.!?…])\s+(?=[A-Z])/)) {
+    if (turn !== speechTurn) return;
+    await new Promise((resolve) => {
+      const speech = new SpeechSynthesisUtterance(sentence);
+      speech.lang = "en-US";
+      speech.onend = resolve;
+      speech.onerror = resolve;
+      speechSynthesis.speak(speech);
+      // Chrome sometimes never reports the end, so don't wait forever.
+      setTimeout(resolve, speakingTime(sentence) * 2 + 2000);
+    });
+  }
+}
