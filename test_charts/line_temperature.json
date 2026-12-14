@@ -1,0 +1,64 @@
+{
+  "chart_type": "line",
+  "title": "Monthly temperature in Austin",
+  "x_label": "Month",
+  "y_label": "Average high (°F)",
+  "y_unit": "°F",
+  "series": [
+    {
+      "name": "",
+      "points": [
+        {
+          "x": "Jan",
+          "y": 62
+        },
+        {
+          "x": "Feb",
+          "y": 66
+        },
+        {
+          "x": "Mar",
+          "y": 73
+        },
+        {
+          "x": "Apr",
+          "y": 80
+        },
+        {
+          "x": "May",
+          "y": 87
+        },
+        {
+          "x": "Jun",
+          "y": 92
+        },
+        {
+          "x": "Jul",
+          "y": 96
+        },
+        {
+          "x": "Aug",
+          "y": 97
+        },
+        {
+          "x": "Sep",
+          "y": 91
+        },
+        {
+          "x": "Oct",
+          "y": 82
+        },
+        {
+          "x": "Nov",
+          "y": 71
+        },
+        {
+          "x": "Dec",
+          "y": 64
+        }
+      ]
+    }
+  ],
+  "confidence": "high",
+  "notes": ""
+}

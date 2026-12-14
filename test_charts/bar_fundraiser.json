@@ -1,0 +1,32 @@
+{
+  "chart_type": "bar",
+  "title": "School fundraiser by grade",
+  "x_label": "Grade",
+  "y_label": "Money raised ($)",
+  "y_unit": "$",
+  "series": [
+    {
+      "name": "",
+      "points": [
+        {
+          "x": "Grade 9",
+          "y": 1200
+        },
+        {
+          "x": "Grade 10",
+          "y": 1850
+        },
+        {
+          "x": "Grade 11",
+          "y": 1500
+        },
+        {
+          "x": "Grade 12",
+          "y": 2400
+        }
+      ]
+    }
+  ],
+  "confidence": "high",
+  "notes": ""
+}

@@ -1,0 +1,53 @@
+{
+  "chart_type": "bar",
+  "title": "Electricity by source",
+  "x_label": "Year",
+  "y_label": "Share of electricity (%)",
+  "y_unit": "%",
+  "series": [
+    {
+      "name": "Solar",
+      "points": [
+        {
+          "x": "2021",
+          "y": 8
+        },
+        {
+          "x": "2022",
+          "y": 11
+        },
+        {
+          "x": "2023",
+          "y": 15
+        },
+        {
+          "x": "2024",
+          "y": 20
+        }
+      ]
+    },
+    {
+      "name": "Coal",
+      "points": [
+        {
+          "x": "2021",
+          "y": 30
+        },
+        {
+          "x": "2022",
+          "y": 27
+        },
+        {
+          "x": "2023",
+          "y": 21
+        },
+        {
+          "x": "2024",
+          "y": 16
+        }
+      ]
+    }
+  ],
+  "confidence": "high",
+  "notes": ""
+}

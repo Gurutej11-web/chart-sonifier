@@ -1,0 +1,48 @@
+{
+  "chart_type": "scatter",
+  "title": "Study time and test score",
+  "x_label": "Hours studied",
+  "y_label": "Test score (%)",
+  "y_unit": "%",
+  "series": [
+    {
+      "name": "",
+      "points": [
+        {
+          "x": 1,
+          "y": 55
+        },
+        {
+          "x": 2,
+          "y": 61
+        },
+        {
+          "x": 3,
+          "y": 60
+        },
+        {
+          "x": 4,
+          "y": 72
+        },
+        {
+          "x": 5,
+          "y": 75
+        },
+        {
+          "x": 6,
+          "y": 83
+        },
+        {
+          "x": 7,
+          "y": 85
+        },
+        {
+          "x": 8,
+          "y": 94
+        }
+      ]
+    }
+  ],
+  "confidence": "high",
+  "notes": ""
+}
