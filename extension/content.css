@@ -1,0 +1,39 @@
+/* "all: initial" clears the page's own styles so the button looks the same
+   everywhere. The doubled class name makes these rules win over the page's. */
+.chart-sonifier-button.chart-sonifier-button {
+  all: initial;
+  position: absolute;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: #14213d;
+  color: #fff;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+
+.chart-sonifier-button.chart-sonifier-button:hover {
+  background: #26396b;
+}
+
+/* Two colors, so the outline shows on both light and dark pages. */
+.chart-sonifier-button.chart-sonifier-button:focus-visible {
+  outline: 3px solid #fca311;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #14213d;
+}
+
+.chart-sonifier-button.chart-sonifier-button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+@media (forced-colors: active) {
+  .chart-sonifier-button.chart-sonifier-button {
+    border-color: ButtonText;
+  }
+}
