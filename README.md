@@ -120,12 +120,16 @@ you that.
 
 - A chart's picture is only sent to the backend when you choose to listen to it. The
   backend sends it to Google's Gemini to be read. Pictures are never saved to disk.
+- To find charts, the extension may download some of a page's images a second time, to look
+  at their colors. That happens inside your browser, and nothing is sent to the backend.
 - If you **speak** a question, Chrome sends the recording to its speech service to turn it
   into text. Typed questions only go to the backend.
 
 ## Limits
 
 - Values are read from a picture, so they're estimates unless they're printed on the chart.
+- It can miss charts that are JPEGs from another website with no description. Right-click
+  the picture and choose **Listen to this chart** instead.
 - It can't see charts inside iframes. A screenshot only gets the part that's on screen.
 - Pie charts play as separate notes, one per slice. Maps and diagrams aren't supported.
 

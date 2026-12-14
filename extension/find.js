@@ -45,40 +45,38 @@ function fileName(image) {
   return source.split(/[?#]/)[0].split("/").pop();
 }
 
-// Charts are mostly one flat background color plus a few solid ones. Photos have
-// thousands of slightly different colors. Returns null if the site's security
-// rules stop us from reading the pixels.
-function hasChartColors(element) {
-  const width = 120;
-  const height = 90;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.fillStyle = "#fff"; // see-through charts are usually on a white page
-  ctx.fillRect(0, 0, width, height);
-  ctx.imageSmoothingEnabled = false; // smoothing would invent in-between colors
+// Pages can't look inside images from other websites, so the service worker looks
+// instead. That downloads the image again, so there are limits: not for JPEGs, which
+// are nearly always photos, and only so many for each page.
+const MOST_CHECKS = 40;
+const CHECKS_AT_ONCE = 4;
+const waitingChecks = [];
+let checksStarted = 0;
+let checksRunning = 0;
 
-  let pixels;
-  try {
-    ctx.drawImage(element, 0, 0, width, height);
-    pixels = ctx.getImageData(0, 0, width, height).data;
-  } catch {
-    return null;
-  }
+function checkLater(image, decision) {
+  if (!/^https?:/.test(decision.key) || /\.jpe?g$/i.test(fileName(image))) return;
+  waitingChecks.push(decision);
+  runChecks();
+}
 
-  const counts = new Map();
-  for (let i = 0; i < pixels.length; i += 4) {
-    // Round each channel to 16 levels so near-identical colors count together.
-    const color = ((pixels[i] >> 4) << 8) | ((pixels[i + 1] >> 4) << 4) | (pixels[i + 2] >> 4);
-    counts.set(color, (counts.get(color) || 0) + 1);
+function runChecks() {
+  while (waitingChecks.length && checksRunning < CHECKS_AT_ONCE && checksStarted < MOST_CHECKS) {
+    const decision = waitingChecks.shift();
+    checksStarted += 1;
+    checksRunning += 1;
+    chrome.runtime
+      .sendMessage({ type: "check-colors", url: decision.key })
+      .then((isChart) => {
+        decision.isChart = isChart === true;
+        if (decision.isChart) scanSoon(); // from content.js: adds the Listen button
+      })
+      .catch(() => {}) // the extension was updated while this page was open
+      .finally(() => {
+        checksRunning -= 1;
+        runChecks();
+      });
   }
-  const total = width * height;
-  const shares = [...counts.values()].sort((a, b) => b - a).map((n) => n / total);
-  const background = shares[0];
-  const topFew = shares.slice(0, 8).reduce((sum, share) => sum + share, 0);
-  // Above 99.5% it's just a blank box.
-  return background > 0.35 && background < 0.995 && topFew > 0.95;
 }
 
 function svgHasAxis(svg) {
@@ -100,15 +98,19 @@ function looksLikeChart(element) {
   }
   if (words.some((text) => CHART_WORDS.test(text))) return true;
 
-  // Images that can't be read and have no chart words are left alone. Putting a
-  // button on every photo would be a pain with a screen reader. The right-click
-  // menu and the shortcut still work on them.
+  // Putting a button on every photo would be a pain with a screen reader, so when in
+  // doubt, leave it out. The right-click menu still works on every image.
   const key = element.currentSrc || "";
   const known = decisions.get(element);
   if (known && key && known.key === key) return known.isChart;
-  const isChart = hasChartColors(element) === true;
-  decisions.set(element, { key, isChart });
-  return isChart;
+  const decision = { key, isChart: false };
+  decisions.set(element, decision);
+  try {
+    decision.isChart = hasChartColors(element);
+  } catch {
+    if (element.matches("img")) checkLater(element, decision);
+  }
+  return decision.isChart;
 }
 
 // Everything that could be a chart, before checking what it looks like.

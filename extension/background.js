@@ -1,9 +1,9 @@
 // The service worker. It has the permissions a page script doesn't, so it talks
 // to the backend and handles the right-click menu and the keyboard shortcut.
 
-importScripts("settings.js");
+importScripts("settings.js", "colors.js");
 
-const CONTENT_FILES = ["settings.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "ask.js", "content.js"];
+const CONTENT_FILES = ["settings.js", "colors.js", "find.js", "capture.js", "speak.js", "sonify.js", "player.js", "ask.js", "content.js"];
 
 // Send a message to the page. Tabs that were already open when the extension was
 // installed don't have our scripts yet, so add them first if nobody answers.
@@ -88,11 +88,33 @@ async function downloadImage(url) {
   return toDataUrl(await cropToPng(bitmap, 0, 0, bitmap.width, bitmap.height));
 }
 
+// For images from other websites, which the page can't look inside. The picture is
+// only looked at here, never sent anywhere.
+async function checkColors(url) {
+  const response = await fetch(url, {
+    cache: "force-cache",
+    credentials: "omit",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) return false;
+  return hasChartColors(await createImageBitmap(await response.blob()));
+}
+
+// Chrome only allows two screenshots a second, so if one fails, wait and try again.
+async function photographTab(windowId) {
+  try {
+    return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+  } catch {
+    await pause(1);
+    return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+  }
+}
+
 async function takeScreenshot(tab, { left, top, width, height, pageWidth }) {
   // This photographs whatever tab is showing, so make sure it's still this one.
   const current = await chrome.tabs.get(tab.id);
   if (!current.active || width < 1 || height < 1) return null;
-  const shot = await chrome.tabs.captureVisibleTab(current.windowId, { format: "png" });
+  const shot = await photographTab(current.windowId);
   const bitmap = await createImageBitmap(await (await fetch(shot)).blob());
   // Screens with extra-sharp displays have more pixels than the page thinks.
   const ratio = bitmap.width / pageWidth;
@@ -158,6 +180,7 @@ async function openDataPage({ chart, summary, picture, warning }, tab) {
 }
 
 const HANDLERS = {
+  "check-colors": (message) => checkColors(message.url),
   "download-image": (message) => downloadImage(message.url),
   screenshot: (message, tab) => takeScreenshot(tab, message),
   "open-data": openDataPage,

@@ -17,6 +17,25 @@ function backgroundBehind(element) {
   return "#fff";
 }
 
+// Many sites offer the same picture in several sizes. The one on the page can be
+// tiny, so this finds the address of the biggest, or null if there's nothing better.
+function biggerVersion(image) {
+  let best = null;
+  let bestSize = 1;
+  for (const choice of (image.srcset || "").split(/,\s+/)) {
+    const [address, size = "1x"] = choice.trim().split(/\s+/);
+    // "2x" means twice as sharp, and "800w" means 800 pixels wide.
+    const times = size.endsWith("w")
+      ? parseFloat(size) / (image.naturalWidth || 1)
+      : parseFloat(size);
+    if (address && times > bestSize * 1.2) [best, bestSize] = [address, times];
+  }
+  const url = best && new URL(best, document.baseURI).href;
+  return url && /^https?:/.test(url) && url !== image.currentSrc ? url : null;
+}
+
+const downloadPicture = (url) => chrome.runtime.sendMessage({ type: "download-image", url });
+
 // Way 1. Returns null if the browser won't let us read the pixels, which happens
 // when an image comes from another site.
 function copyPixels(element) {
@@ -76,15 +95,17 @@ async function screenshot(element) {
 // Returns the chart as a data URL, or a null one if nothing worked. cutOff is true
 // if part of the chart didn't fit on the screen, so the student can be told.
 async function captureChart(element) {
+  if (element.matches("img") && element.naturalWidth < 1000) {
+    const bigger = biggerVersion(element);
+    const downloaded = bigger && (await downloadPicture(bigger));
+    if (downloaded) return { dataUrl: downloaded, cutOff: false };
+  }
   if (element.matches("img, canvas")) {
     const copied = copyPixels(element);
     if (copied) return { dataUrl: copied, cutOff: false };
   }
   if (element.matches("img") && /^https?:/.test(element.currentSrc)) {
-    const downloaded = await chrome.runtime.sendMessage({
-      type: "download-image",
-      url: element.currentSrc,
-    });
+    const downloaded = await downloadPicture(element.currentSrc);
     if (downloaded) return { dataUrl: downloaded, cutOff: false };
   }
   return screenshot(element);
