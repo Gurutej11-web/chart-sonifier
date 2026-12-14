@@ -171,6 +171,7 @@ UNIT_WORDS = {
     "°f": ("degree Fahrenheit", "degrees Fahrenheit"),
     "°c": ("degree Celsius", "degrees Celsius"),
     "°": ("degree", "degrees"),
+    "‰": ("per thousand", "per thousand"),
 }
 # A percent change of a temperature or of a percentage confuses people
 # ("up 3 percent" from 62 to 64 degrees), so speak the plain difference.
@@ -308,7 +309,8 @@ def describe_series(chart: ChartData, stats: SeriesStats, short: bool) -> str:
     unit = chart.y_unit
     label = chart.x_label
     if stats.count == 1:
-        return f"There is one point, {say_x(stats.max.x)}, at {say_value(stats.max.y, unit)}."
+        where = say_place(stats.max.x, label)
+        return f"There is one point, {say_value(stats.max.y, unit)} {where}."
     if stats.max.y == stats.min.y:
         return f"All {stats.count} values are {say_value(stats.max.y, unit)}."
 

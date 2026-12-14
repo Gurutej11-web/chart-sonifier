@@ -10,7 +10,7 @@ import time
 from collections import OrderedDict, defaultdict, deque
 from typing import Callable
 
-from extract import ExtractError
+from extract import DailyLimit, ExtractError
 
 MINUTE = 60
 DAY = 24 * 60 * 60
@@ -18,10 +18,6 @@ DAY = 24 * 60 * 60
 
 class TooManyRequests(ExtractError):
     message = "That's a lot of charts at once. Wait a minute and try again."
-
-
-class DailyLimit(ExtractError):
-    message = "The chart reader has reached its limit for today. Try again tomorrow."
 
 
 def image_key(image: bytes) -> str:

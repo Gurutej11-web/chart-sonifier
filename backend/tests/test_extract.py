@@ -10,6 +10,7 @@ import pytest
 import extract
 from extract import (
     BadImage,
+    DailyLimit,
     ExtractError,
     ImageTooBig,
     NotAChart,
@@ -28,6 +29,7 @@ GOOD = {"is_chart": True, "chart": ANSWER}
 def fake_key(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
+    monkeypatch.setenv("GEMINI_BACKUP_MODELS", "")
 
 
 def gemini_says(reply):
@@ -110,6 +112,7 @@ def test_not_a_chart():
     "response, error",
     [
         (httpx.Response(429), ServiceBusy),
+        (httpx.Response(429, text="Requests per day limit exceeded"), DailyLimit),
         (httpx.Response(503), ServiceBusy),
         (httpx.ConnectError("offline"), ServiceBusy),
         (httpx.Response(403), NotConfigured),
@@ -158,3 +161,35 @@ def test_command_line_waits_when_gemini_is_busy(monkeypatch):
     picture = Path(__file__).parents[2] / "test_charts" / "bar_fundraiser.png"
     assert asyncio.run(extract._read_one(picture.read_bytes(), None)) == "chart"
     assert len(calls) == 2
+
+
+def test_gemini_gets_a_format_without_size_limits():
+    config = extract.build_request(PNG)["generationConfig"]
+    sent = json.dumps(config["responseJsonSchema"])
+    assert "series" in sent and "chart_type" in sent
+    assert not any(limit in sent for limit in extract.SIZE_LIMITS)
+
+
+def test_backup_model_takes_over(monkeypatch):
+    monkeypatch.setenv("GEMINI_BACKUP_MODELS", "second, third")
+    used_up = httpx.Response(429, text="Requests per day limit exceeded")
+    chart, requests = run(used_up, httpx.Response(503), gemini_says(GOOD))
+    assert chart.title == ANSWER["title"]
+    assert ["test-model" in str(r.url) for r in requests] == [True, False, False]
+    assert "third" in str(requests[2].url)
+
+
+def test_all_models_used_up_or_busy(monkeypatch):
+    monkeypatch.setenv("GEMINI_BACKUP_MODELS", "second")
+    used_up = httpx.Response(429, text="Requests per day limit exceeded")
+    with pytest.raises(DailyLimit):
+        run(used_up, used_up)
+    with pytest.raises(ServiceBusy):
+        run(used_up, httpx.Response(503))
+
+
+def test_less_careful_model_never_sounds_sure(monkeypatch):
+    monkeypatch.setenv("GEMINI_BACKUP_MODELS", "gemini-3.5-flash-lite")
+    assert ANSWER["confidence"] == "high"
+    chart, _ = run(httpx.Response(503), gemini_says(GOOD))
+    assert chart.confidence == "low"

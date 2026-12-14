@@ -117,7 +117,7 @@ def test_low_confidence_is_said_first():
 
 def test_flat_and_single_point():
     assert "All 3 values are 7." in summary_of({"": [(1, 7), (2, 7), (3, 7)]})
-    assert "There is one point, Jan, at 7." in summary_of({"": [("Jan", 7)]})
+    assert "There is one point, 7 in Jan." in summary_of({"": [("Jan", 7)]})
 
 
 @pytest.mark.parametrize(
