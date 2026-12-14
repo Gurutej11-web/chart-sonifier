@@ -8,6 +8,7 @@ function addButton(chart) {
   button.type = "button";
   button.className = "chart-sonifier-button";
   button.textContent = "Listen";
+  markEnglish(button);
   const name = chartName(chart);
   // The label starts with the visible word, so voice control users can say it.
   button.setAttribute("aria-label", name ? `Listen to chart: ${name}` : "Listen to chart");

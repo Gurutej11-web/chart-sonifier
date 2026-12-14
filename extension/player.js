@@ -13,6 +13,7 @@ const panel = document.createElement("div");
 panel.className = "chart-sonifier-panel";
 panel.hidden = true;
 panel.tabIndex = -1;
+markEnglish(panel);
 panel.setAttribute("role", "application");
 const panelText = document.createElement("p");
 const closeButton = document.createElement("button");
@@ -53,6 +54,10 @@ function openPlayer(chart) {
     // With nothing focused, going back to the chart keeps the student's place.
     player.returnFocus = focused === document.body ? null : focused;
   }
+  // While a pop-up dialog is open, the browser blocks everything outside it, so the
+  // player has to go inside the dialog with the chart.
+  const home = chart?.closest("dialog:modal") ?? document.body;
+  if (panel.parentElement !== home) home.append(panel, liveRegion);
   player.chart = chart;
   player.data = null;
   const name = chart ? chartName(chart) : "";

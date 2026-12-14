@@ -10,6 +10,13 @@ liveRegion.className = "chart-sonifier-live";
 // doesn't leave a long queue of values to sit through.
 liveRegion.setAttribute("aria-live", "assertive");
 liveRegion.setAttribute("aria-atomic", "true");
+// Our words are English, whatever the page is in. Without this, a screen reader
+// would read them with, say, a Spanish voice on a Spanish page.
+function markEnglish(element) {
+  element.lang = "en";
+  element.dir = "ltr";
+}
+markEnglish(liveRegion);
 document.body.append(liveRegion);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
