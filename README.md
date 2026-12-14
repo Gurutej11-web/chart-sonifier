@@ -1,55 +1,79 @@
 # Chart Sonifier
 
-A Chrome extension that turns charts on webpages into sound and speech, so blind and
-low-vision students can understand graphs on their own.
+**Listen to any chart, on any website.** Chart Sonifier is a Chrome extension that turns
+charts into sound and speech, so blind and low-vision students can understand graphs on
+their own.
 
-Built solo for LaunchHacks V (December 2026). **Work in progress.**
+To a screen reader, most charts are just "image" or "line graph". Chart Sonifier reads the
+real numbers off the picture, plays them as rising and falling tones, and lets you explore
+every point with the keyboard. The website doesn't have to do anything.
+
+Built solo for LaunchHacks V (December 2026).
+
+## What it does
+
+- **Plays the chart.** Higher notes are higher values, and the sound moves from your left
+  ear to your right ear.
+- **Reads a summary** with the highest and lowest values, the change and the trend.
+- **Lets you explore** every point and every line with the arrow keys.
+- **Answers questions** like "When did solar pass coal?" or "What happened after 2022?",
+  typed or spoken.
+- **Opens the data as a table** that a screen reader can move through, or a CSV file. The
+  chart is also redrawn next to the original, so a sighted teacher can check the reading.
+- **Warns you** if the chart was hard to read, instead of sounding sure.
 
 ## How it works
 
-1. The extension finds a chart on the page and sends the image to a small Python backend.
-2. A small neural network we trained ourselves checks that it's a chart, and what kind.
+```mermaid
+flowchart LR
+  A["Chart on a webpage"] --> B["Extension<br>finds it and copies the picture"]
+  B --> C["Classifier<br>is it a chart, and what kind?"]
+  C --> D["Gemini<br>reads the values"]
+  D --> E["Python code<br>works out the facts"]
+  E --> F["Extension<br>tones, speech and keys"]
+```
+
+1. The extension finds charts on the page: images, canvases and SVGs.
+2. A small neural network I trained checks that it's a chart, and what kind.
    [How it was trained, and how well it does](training/README.md)
-3. A vision model reads the values off the image. That is its only job.
-4. Our own code works out the high, low, change and trend, and writes the summary.
-5. The extension plays the data as rising and falling tones, then speaks the summary.
+3. Gemini reads the values off the picture. **That's the only thing the AI does.** Its
+   answer has to fit a strict format, or it's rejected.
+4. Plain Python code works out the summary and answers questions. Every number comes from
+   the chart's data, so nothing can be made up after the reading.
+5. The extension turns the data into sound with the Web Audio API, and speaks through the
+   student's own screen reader.
 
-## Backend setup
+**Built with:** JavaScript, Chrome Manifest V3, Web Audio API, Web Speech API, ARIA live
+regions, Python, FastAPI, Pydantic, Gemini API, PyTorch, NumPy, matplotlib, Render.
 
-Needs Python 3.12 or newer.
+## Try it
+
+### 1. Start the backend
+
+Needs Python 3.12 or newer and a free [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r backend/requirements-dev.txt
-cp backend/.env.example backend/.env   # then add your Gemini key
+pip install -r backend/requirements.txt
+cp backend/.env.example backend/.env   # then add your Gemini key to this file
+uvicorn app:app --app-dir backend
 ```
 
-Run the tests:
+### 2. Install the extension
 
-```bash
-pytest backend
-```
+1. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `extension` folder.
 
-Start the server, then try it at http://localhost:8000/docs:
+### 3. Open the demo page
 
-```bash
-uvicorn app:app --app-dir backend --reload
-```
+In a second terminal, run `python3 -m http.server 8080`, then open
+http://localhost:8080/demo/ and put your headphones on.
 
-Check how well it reads the sample charts. This uses your Gemini key:
+**No screen reader?** Click the extension's icon and change **Voice** to **Browser voice**,
+or you won't hear any speech.
 
-```bash
-python backend/extract.py test_charts
-```
-
-## Install the extension
-
-1. Start the backend (above).
-2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the `extension` folder.
-4. Serve the demo page with `python -m http.server 8080`, then open
-   http://localhost:8080/demo/
+## Using it
 
 There are three ways to listen to a chart:
 
@@ -57,8 +81,7 @@ There are three ways to listen to a chart:
 - Press **Alt+Shift+C** (Option+Shift+C on a Mac) for the focused or largest chart
 - Right-click it and choose **Listen to this chart**
 
-The chart player opens and says what the chart is, plays it, then reads a full summary. Higher notes are higher
-values, and the sound moves from your left ear to your right ear, so use headphones.
+The chart player opens, says what the chart is, plays it, then reads the summary.
 
 | Key | What it does |
 | --- | --- |
@@ -67,16 +90,42 @@ values, and the sound moves from your left ear to your right ear, so use headpho
 | Home / End | First or last point |
 | Up / Down | Switch between lines or bar colors, or pick all of them |
 | S | Repeat the summary |
+| Q | Ask a question |
+| T | Open the data as a table |
+| H | Hear all the keys |
 | V | Switch between your screen reader's voice and the browser's voice |
 | Escape | Stop and go back to where you were |
 
 Lines play as one sliding sound and bars as separate notes. A bright tick marks the
-highest point and a dull tick marks the lowest.
+highest point and a dull tick marks the lowest. Each line has its own instrument.
 
-**No screen reader?** Press V once, or you won't hear any speech.
+## Questions it understands
 
-It finds charts that are images, canvases or inline SVGs. It can't yet see charts inside
-iframes. A chart's picture is only sent to the backend when you choose to listen to it.
+| Ask about | For example |
+| --- | --- |
+| One point | "What was it in March?" |
+| High and low | "When was it highest?", "Top 3 states" |
+| Part of the chart | "What happened after 2020?", "Average from May to August" |
+| A limit | "Which months were above 90?" |
+| Change | "When did it drop the fastest?", "Did coal fall every year?" |
+| Two lines | "When did solar pass coal?", "Which plant grew the most?" |
+
+It looks for words it knows, so it won't understand everything. When it doesn't, it says so
+instead of guessing. It also won't say *why* something happened, because a chart can't tell
+you that.
+
+## Privacy
+
+- A chart's picture is only sent to the backend when you choose to listen to it. The
+  backend sends it to Google's Gemini to be read. Pictures are never saved to disk.
+- If you **speak** a question, Chrome sends the recording to its speech service to turn it
+  into text. Typed questions only go to the backend.
+
+## Limits
+
+- Values are read from a picture, so they're estimates unless they're printed on the chart.
+- It can't see charts inside iframes. A screenshot only gets the part that's on screen.
+- Pie charts play as separate notes, one per slice. Maps and diagrams aren't supported.
 
 ## Put the backend online
 
@@ -89,6 +138,21 @@ iframes. A chart's picture is only sent to the backend when you choose to listen
 
 Free servers go to sleep after 15 minutes without visitors. The first chart after that
 takes about a minute, and the extension keeps saying "Still reading" while it waits.
+
+## For developers
+
+```bash
+pip install -r backend/requirements-dev.txt
+pytest backend                            # run the tests
+python backend/extract.py test_charts     # score Gemini on the sample charts
+```
+
+| Folder | What's in it |
+| --- | --- |
+| `backend/` | The server: `extract.py` reads charts, `describe.py` writes summaries, `qa.py` answers questions, `classify.py` runs the classifier |
+| `extension/` | The extension: `find.js` finds charts, `sonify.js` makes the sound, `player.js` handles the keys |
+| `training/` | Makes the training pictures and trains the classifier |
+| `demo/`, `test_charts/` | A practice page and sample charts |
 
 ## AI assistance
 
