@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from classify import SURE, classify
 from describe import (
     SeriesStats,
     chart_stats,
@@ -102,9 +103,9 @@ async def refuse_huge_requests(request: Request, call_next):
     return await call_next(request)
 
 
-async def read_and_remember(image: bytes, key: str) -> ChartData:
+async def read_and_remember(image: bytes, key: str, hint: Optional[str]) -> ChartData:
     try:
-        chart = sort_points(await extract_chart(image))
+        chart = sort_points(await extract_chart(image, hint=hint))
     except NotAChart:
         cache.put(key, NotAChart)
         raise
@@ -122,9 +123,17 @@ async def find_chart(image: bytes, request: Request) -> ChartData:
     if known:
         return known
 
+    # Our own classifier looks first. It's free, so it can save a Gemini call.
+    guess = await asyncio.to_thread(classify, image)
+    sure = guess is not None and guess.sureness >= SURE
+    if sure and guess.label == "not_a_chart":
+        cache.put(key, NotAChart)
+        raise NotAChart()
+    hint = guess.label if sure else None
+
     if key not in in_progress:
         rate_limit.check(request.client.host if request.client else "unknown")
-        task = asyncio.create_task(read_and_remember(image, key))
+        task = asyncio.create_task(read_and_remember(image, key, hint))
         in_progress[key] = task
         task.add_done_callback(lambda _: in_progress.pop(key, None))
     # shield: if this visitor gives up waiting, the reading still finishes, and

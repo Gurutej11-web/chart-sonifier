@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as server
+from classify import Guess
 from extract import ExtractError, NotAChart, ServiceBusy
 from limits import Cache, RateLimit
 from schema import ChartData
@@ -35,8 +36,9 @@ def gemini(monkeypatch):
     calls = []
 
     def use(result):
-        async def fake(image):
+        async def fake(image, hint=None):
             calls.append(image)
+            use.hints.append(hint)
             if isinstance(result, Exception):
                 raise result
             return result
@@ -44,6 +46,7 @@ def gemini(monkeypatch):
         monkeypatch.setattr(server, "extract_chart", fake)
 
     use.calls = calls
+    use.hints = []
     return use
 
 
@@ -177,7 +180,7 @@ def test_huge_requests_are_refused_early():
 def test_two_requests_at_once_share_one_reading(monkeypatch):
     calls = []
 
-    async def slow(image):
+    async def slow(image, hint=None):
         calls.append(image)
         await asyncio.sleep(0.05)
         return CHART
@@ -206,3 +209,22 @@ def test_summary_starts_with_the_intro_even_with_a_warning(gemini):
     assert body["intro"].startswith("This chart was hard to read")
     assert body["summary"].startswith(body["intro"] + " ")
     assert body["short_summary"].startswith(body["intro"] + " ")
+
+
+def test_classifier_passes_on_the_chart_type(gemini):
+    gemini(CHART)
+    upload()
+    assert gemini.hints == ["bar"]
+
+
+@pytest.mark.parametrize("sureness, status, calls", [(0.95, 422, 0), (0.6, 200, 1)])
+def test_only_a_sure_classifier_can_turn_a_picture_away(
+    gemini, monkeypatch, sureness, status, calls
+):
+    gemini(CHART)
+    guess = Guess(label="not_a_chart", sureness=sureness)
+    monkeypatch.setattr(server, "classify", lambda image: guess)
+    assert upload().status_code == status
+    assert len(gemini.calls) == calls
+    if calls:
+        assert gemini.hints == [None]

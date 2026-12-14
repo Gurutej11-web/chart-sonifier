@@ -100,8 +100,15 @@ def image_type(image: bytes) -> str:
     raise BadImage()
 
 
-def build_request(image: bytes, problem: Optional[str] = None) -> dict:
+def build_request(
+    image: bytes, problem: Optional[str] = None, hint: Optional[str] = None
+) -> dict:
     prompt = PROMPT
+    if hint:
+        prompt += (
+            f"\nA small chart classifier thinks this is a {hint} chart. It can be wrong,"
+            " so trust the image if it looks different to you.\n"
+        )
     if problem:
         prompt += (
             "\nYour last answer was rejected for the reasons below. Read the chart"
@@ -171,20 +178,25 @@ def explain(error: ValidationError) -> str:
 
 
 async def extract_chart(
-    image: bytes, client: Optional[httpx.AsyncClient] = None
+    image: bytes,
+    client: Optional[httpx.AsyncClient] = None,
+    hint: Optional[str] = None,
 ) -> ChartData:
-    """Image in, checked ChartData out. Raises ExtractError if it can't be read."""
+    """Image in, checked ChartData out. Raises ExtractError if it can't be read.
+
+    The hint is the chart type, if our own classifier was sure about it.
+    """
     if len(image) > MAX_IMAGE_BYTES:
         raise ImageTooBig()
     image_type(image)  # fail on a bad file before paying for a call
 
     if client is None:
         async with httpx.AsyncClient() as new_client:
-            return await extract_chart(image, new_client)
+            return await extract_chart(image, new_client, hint)
 
     problem = None
     for _ in range(2):
-        text = await ask_gemini(client, build_request(image, problem))
+        text = await ask_gemini(client, build_request(image, problem, hint))
         try:
             reply = ModelReply.model_validate_json(text)
         except ValidationError as error:

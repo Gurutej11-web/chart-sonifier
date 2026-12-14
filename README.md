@@ -5,12 +5,14 @@ low-vision students can understand graphs on their own.
 
 Built solo for LaunchHacks V (December 2026). **Work in progress.**
 
-## How it will work
+## How it works
 
 1. The extension finds a chart on the page and sends the image to a small Python backend.
-2. A vision model reads the values off the image. That is the AI's only job.
-3. Our own code works out the high, low, change and trend, and writes the summary.
-4. The extension plays the data as rising and falling tones, then speaks the summary.
+2. A small neural network we trained ourselves checks that it's a chart, and what kind.
+   [How it was trained, and how well it does](training/README.md)
+3. A vision model reads the values off the image. That is its only job.
+4. Our own code works out the high, low, change and trend, and writes the summary.
+5. The extension plays the data as rising and falling tones, then speaks the summary.
 
 ## Backend setup
 

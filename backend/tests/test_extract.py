@@ -134,3 +134,11 @@ def test_bad_images_never_reach_gemini(monkeypatch):
     monkeypatch.setattr(extract, "MAX_IMAGE_BYTES", 10)
     with pytest.raises(ImageTooBig):
         run()
+
+
+def test_hint_is_added_to_the_prompt():
+    def prompt(hint):
+        return extract.build_request(PNG, hint=hint)["contents"][0]["parts"][1]["text"]
+
+    assert "thinks this is a line chart" in prompt("line")
+    assert "classifier" not in prompt(None)
