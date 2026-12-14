@@ -1,0 +1,15 @@
+# secrets
+.env
+
+# python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# trained model files and generated datasets
+*.pt
+*.onnx
+training/data/
+
+.DS_Store
