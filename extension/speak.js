@@ -34,10 +34,12 @@ function hush() {
 
 // Says the text. The promise gives true when it's finished, or false if something
 // else was said (or hush was called) before it got to the end.
-async function speak(text) {
+async function speak(text, delay = 60) {
   hush();
   const turn = speechTurn;
-  await wait(60); // an emptied live region needs a moment, or a repeat is ignored
+  // Even without a delay, an emptied live region needs a moment. Otherwise the
+  // same text twice in a row is only spoken once.
+  await wait(delay);
   if (turn !== speechTurn) return false;
 
   if (voiceSettings.useBrowserVoice) {

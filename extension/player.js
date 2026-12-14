@@ -20,17 +20,25 @@ closeButton.addEventListener("click", closePlayer);
 panel.append(panelText, closeButton);
 document.body.append(panel);
 
+// On a chart with several series, this means "all of them, one after another".
+const ALL = -1;
+
 const player = {
   chart: null, // the element on the page
   data: null, // the backend's answer, once there is one
   returnFocus: null,
+  series: ALL, // which series is picked
+  point: -1, // which point the student is on, or -1 before the first step
 };
 let hintGiven = false;
 
+// How long to hold back the words, so a point's tone is heard before its value.
+const TONE_FIRST = 200; // milliseconds
+
 // Show text in the panel and say it. Same promise as speak().
-function tell(text) {
+function tell(text, delay) {
   panelText.textContent = text;
-  return speak(text);
+  return speak(text, delay);
 }
 
 function openPlayer(chart) {
@@ -68,6 +76,8 @@ function closePlayer() {
 async function startPlayer(data, warning = "") {
   player.data = data;
   player.warning = warning;
+  player.series = data.chart.series.length > 1 ? ALL : 0;
+  player.point = -1;
   const hint = hintGiven ? "" : ` ${HINT}`;
   hintGiven = true;
   const finished = await tell(`${warning}${data.summary}${hint}`);
@@ -84,10 +94,8 @@ async function playChart() {
     return;
   }
   if (player.data !== data) return; // closed while we waited
-  playSeries(
-    data.chart,
-    data.chart.series.map((_, i) => i),
-  );
+  const everything = data.chart.series.map((_, i) => i);
+  playSeries(data.chart, player.series === ALL ? everything : [player.series]);
 }
 
 function playOrPause() {
@@ -96,7 +104,74 @@ function playOrPause() {
   else playChart();
 }
 
+// ---- Exploring with the arrow keys ----
+
+function goToPoint(index) {
+  if (!player.data) return;
+  const { chart, spoken_points: spoken } = player.data;
+  if (player.series === ALL) {
+    // Stepping needs one series, so start with the first and say which it is.
+    player.series = 0;
+    player.announceSeries = true;
+  }
+  const last = chart.series[player.series].points.length - 1;
+  const atEdge = index < 0 || index > last;
+  player.point = Math.min(Math.max(index, 0), last);
+
+  let text = spoken[player.series][player.point];
+  if (player.announceSeries) text = `${seriesName(player.series)}. ${text}`;
+  player.announceSeries = false;
+  // Pressing past the end repeats the point, so say why nothing moved.
+  if (atEdge && last > 0) text += player.point === 0 ? ". First point." : ". Last point.";
+
+  hush();
+  playPoint(chart, player.series, player.point);
+  tell(text, TONE_FIRST);
+}
+
+const step = (by) => goToPoint(player.point < 0 ? (by > 0 ? 0 : -1) : player.point + by);
+
+const seriesName = (index) => player.data.chart.series[index].name || `Series ${index + 1}`;
+
+function switchSeries(by) {
+  if (!player.data) return;
+  const { chart, spoken_points: spoken } = player.data;
+  const count = chart.series.length;
+  if (count === 1) {
+    tell("This chart has only one series.");
+    return;
+  }
+  const next = Math.min(Math.max(player.series + by, ALL), count - 1);
+  const before = Math.max(player.series, 0);
+  player.series = next;
+  player.announceSeries = false;
+  if (next === ALL) {
+    stopSound();
+    tell(`All ${count} series. Press Space to play them in order.`);
+    return;
+  }
+  const name = `${seriesName(next)}, ${next + 1} of ${count}`;
+  if (player.point < 0) {
+    stopSound();
+    tell(`${name}. Press Space to play it.`);
+    return;
+  }
+  // Stay at the same place along the chart, so it's easy to compare two lines.
+  const x = chart.series[before].points[player.point].x;
+  const points = chart.series[next].points;
+  const same = points.findIndex((point) => point.x === x);
+  player.point = same >= 0 ? same : Math.min(player.point, points.length - 1);
+  playPoint(chart, next, player.point);
+  tell(`${name}. ${spoken[next][player.point]}`, TONE_FIRST);
+}
+
 const KEYS = {
+  ArrowRight: () => step(1),
+  ArrowLeft: () => step(-1),
+  Home: () => goToPoint(0),
+  End: () => goToPoint(Infinity),
+  ArrowDown: () => switchSeries(1),
+  ArrowUp: () => switchSeries(-1),
   " ": playOrPause,
   s: () => {
     stopSound();

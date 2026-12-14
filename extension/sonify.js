@@ -10,6 +10,7 @@ const LONGEST_SERIES = 5; // seconds
 const SHORTEST_SERIES = 2;
 const SLOWEST_POINT = 0.4;
 const GAP_BETWEEN_SERIES = 0.6;
+const POINT_LENGTH = 0.22;
 const FADE = 0.01; // without a tiny fade, notes start and end with a click
 
 // Each series gets its own instrument. The waves aren't equally loud to the ear,
@@ -222,6 +223,15 @@ function playSeries(chart, seriesIndexes) {
     });
     return end;
   });
+}
+
+// One point on its own, for stepping through with the arrow keys.
+function playPoint(chart, seriesIndex, pointIndex) {
+  const note = planNotes(chart, seriesIndex)[pointIndex];
+  const instrument = INSTRUMENTS[seriesIndex % INSTRUMENTS.length];
+  return play((output, start) =>
+    playNote(audio, output, instrument, { ...note, length: POINT_LENGTH }, start),
+  );
 }
 
 // A quiet pulse while the chart is being read, so silence never leaves the
