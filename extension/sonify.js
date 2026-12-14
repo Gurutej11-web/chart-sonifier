@@ -5,6 +5,10 @@ const LOWEST_NOTE = 48; // C3, in MIDI note numbers, where 1 is a piano key
 const HIGHEST_NOTE = 84; // C6, three octaves up
 const SECONDS_PER_POINT = 0.18;
 const LONGEST_SERIES = 5; // seconds
+// Four bars at full speed would be over in under a second, so short charts are
+// stretched towards this length, up to a limit for each point.
+const SHORTEST_SERIES = 2;
+const SLOWEST_POINT = 0.4;
 const GAP_BETWEEN_SERIES = 0.6;
 const FADE = 0.01; // without a tiny fade, notes start and end with a click
 
@@ -49,11 +53,16 @@ function positions(chart, seriesIndex) {
   return points.map((_, i) => i / (points.length - 1));
 }
 
+function seriesLength(pointCount) {
+  const normal = Math.min(LONGEST_SERIES, pointCount * SECONDS_PER_POINT);
+  return Math.max(normal, Math.min(SHORTEST_SERIES, pointCount * SLOWEST_POINT));
+}
+
 // The list of notes for one series: when each plays, how high, and on which side.
 function planNotes(chart, seriesIndex) {
   const range = valueRange(chart);
   const points = chart.series[seriesIndex].points;
-  const length = Math.min(LONGEST_SERIES, points.length * SECONDS_PER_POINT);
+  const length = seriesLength(points.length);
   const noteLength = length / points.length;
   return positions(chart, seriesIndex).map((position, i) => ({
     time: position * (length - noteLength),
@@ -89,12 +98,59 @@ function playNote(audio, output, instrument, { frequency, side, length }, start)
   return end;
 }
 
+// Lines play as one unbroken sound that slides from point to point, so you can
+// tell a line from a bar chart just by listening.
+function playGlide(audio, output, instrument, notes, start) {
+  const voice = makeVoice(audio, output, instrument);
+  const first = notes[0];
+  const last = notes.at(-1);
+  const begin = start + first.time;
+  const end = start + last.time + last.length;
+  voice.oscillator.frequency.setValueAtTime(first.frequency, begin);
+  voice.side.setValueAtTime(first.side, begin);
+  for (const note of notes.slice(1)) {
+    // Our ears hear pitch in ratios, so an exponential slide sounds even.
+    voice.oscillator.frequency.exponentialRampToValueAtTime(note.frequency, start + note.time);
+    voice.side.linearRampToValueAtTime(note.side, start + note.time);
+  }
+  voice.volume.setValueAtTime(0, begin);
+  voice.volume.linearRampToValueAtTime(instrument.volume, begin + FADE);
+  voice.volume.setValueAtTime(instrument.volume, end - FADE);
+  voice.volume.linearRampToValueAtTime(0, end);
+  voice.oscillator.start(begin);
+  voice.oscillator.stop(end);
+  return end;
+}
+
+// Soft ticks mark the highest and lowest points: a bright one and a dull one.
+const HIGH_TICK = { frequency: 3000, length: 0.03 };
+const LOW_TICK = { frequency: 600, length: 0.03 };
+const TICK_SOUND = { wave: "square", volume: 0.07 };
+
+function playTicks(audio, output, chart, seriesIndex, notes, start) {
+  const values = chart.series[seriesIndex].points.map((point) => point.y);
+  const high = values.indexOf(Math.max(...values));
+  const low = values.indexOf(Math.min(...values));
+  if (values[high] === values[low]) return; // flat, so there's no high or low
+  for (const [tick, i] of [[HIGH_TICK, high], [LOW_TICK, low]]) {
+    const at = start + notes[i].time;
+    playNote(audio, output, TICK_SOUND, { ...tick, side: notes[i].side }, at);
+  }
+}
+
 // Schedules one whole series and returns the time it ends.
 function scheduleSeries(audio, output, chart, seriesIndex, start) {
   const instrument = INSTRUMENTS[seriesIndex % INSTRUMENTS.length];
+  const notes = planNotes(chart, seriesIndex);
+  playTicks(audio, output, chart, seriesIndex, notes, start);
+  if (chart.chart_type === "line" && notes.length > 1) {
+    return playGlide(audio, output, instrument, notes, start);
+  }
   let end = start;
-  for (const note of planNotes(chart, seriesIndex)) {
-    end = Math.max(end, playNote(audio, output, instrument, note, start + note.time));
+  for (const note of notes) {
+    // A little shorter than its slot, so there's silence between bars.
+    const short = { ...note, length: note.length * 0.75 };
+    end = Math.max(end, playNote(audio, output, instrument, short, start + note.time));
   }
   return end;
 }
@@ -164,6 +220,21 @@ function playSeries(chart, seriesIndexes) {
     seriesIndexes.forEach((index, i) => {
       end = scheduleSeries(audio, output, chart, index, end + (i ? GAP_BETWEEN_SERIES : 0));
     });
+    return end;
+  });
+}
+
+// A quiet pulse while the chart is being read, so silence never leaves the
+// student wondering if anything is happening. The next sound replaces it.
+const WAITING_SOUND = { wave: "sine", volume: 0.12 };
+
+function playWaiting() {
+  return play((output, start) => {
+    let end = start;
+    for (let second = 0; second < 90; second += 1.5) {
+      const pulse = { frequency: frequencyOf(57), side: 0, length: 0.12 };
+      end = playNote(audio, output, WAITING_SOUND, pulse, start + second);
+    }
     return end;
   });
 }

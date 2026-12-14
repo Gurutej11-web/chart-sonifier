@@ -90,6 +90,7 @@ async function listenTo(chart) {
   reading = chart;
   openPlayer(chart);
   tell("Reading chart…");
+  playWaiting();
 
   let error = "Couldn't read this chart.";
   let data = null;
@@ -115,6 +116,7 @@ async function listenTo(chart) {
   // The student closed the player or picked another chart while we waited.
   if (reading !== chart || player.chart !== chart) return;
   reading = null;
+  stopSound();
   if (data) {
     startPlayer(data, cutOff ? `${CUT_OFF} ` : "");
   } else {
