@@ -1,0 +1,6 @@
+# Only for training the chart classifier. The backend doesn't need any of this.
+matplotlib==3.11.2
+numpy==2.5.5
+pillow==13.0.0
+scikit-learn==1.10.0
+torch==2.15.0
