@@ -12,7 +12,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from describe import SeriesStats, chart_stats, sort_points, spoken_points, summarize
+from describe import (
+    SeriesStats,
+    chart_stats,
+    introduce,
+    sort_points,
+    spoken_points,
+    summarize,
+)
 from extract import (
     MAX_IMAGE_BYTES,
     BadImage,
@@ -64,6 +71,7 @@ class ImageRequest(BaseModel):
 class ChartResponse(BaseModel):
     chart: ChartData
     stats: list[SeriesStats]
+    intro: str  # the first part of the summary, said before the tones
     summary: str
     spoken_points: list[list[str]]  # one list per series, same order as the points
 
@@ -129,6 +137,7 @@ async def read_chart(image: bytes, request: Request) -> ChartResponse:
     return ChartResponse(
         chart=chart,
         stats=stats,
+        intro=introduce(chart),
         summary=summarize(chart, stats),
         spoken_points=spoken_points(chart),
     )

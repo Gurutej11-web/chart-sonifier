@@ -56,11 +56,13 @@ def test_upload_returns_chart_stats_and_summary(gemini):
     response = upload()
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"chart", "stats", "summary", "spoken_points"}
+    assert set(body) == {"chart", "stats", "intro", "summary", "spoken_points"}
     assert body["chart"]["title"] == "School fundraiser by grade"
     assert body["stats"][0]["max"] == {"x": "Grade 12", "y": 2400, "also_at": []}
     assert body["stats"][0]["change_pct"] == 100.0
     assert "2,400 dollars" in body["summary"]
+    assert body["intro"].startswith("Bar chart titled School fundraiser by grade")
+    assert "2,400" not in body["intro"]
     assert body["spoken_points"][0][0] == "Grade 9: 1,200 dollars"
 
 
@@ -186,3 +188,11 @@ def test_two_requests_at_once_share_one_reading(monkeypatch):
     assert asyncio.run(go()).status_code == 200
     assert len(calls) == 1
     assert server.in_progress == {}
+
+
+def test_summary_starts_with_the_intro_even_with_a_warning(gemini):
+    # The extension cuts the intro off the front, so it isn't said twice.
+    gemini(CHART.model_copy(update={"confidence": "low"}))
+    body = upload().json()
+    assert body["intro"].startswith("This chart was hard to read")
+    assert body["summary"].startswith(body["intro"] + " ")

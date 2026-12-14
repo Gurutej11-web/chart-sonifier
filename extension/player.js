@@ -4,7 +4,7 @@
 // role="application" matters here. Screen readers normally keep the arrow keys and
 // letters for themselves. Inside an application, they pass them through to us.
 
-const HINT = "Press Space to play it, arrow keys to explore, and Escape to close.";
+const HINT = "Press Space to play it again, arrow keys to explore, and Escape to close.";
 
 const panel = document.createElement("div");
 panel.className = "chart-sonifier-panel";
@@ -28,6 +28,7 @@ const player = {
   data: null, // the backend's answer, once there is one
   returnFocus: null,
   series: ALL, // which series is picked
+  summaryNext: false, // whether to read the summary after the tones
   point: -1, // which point the student is on, or -1 before the first step
 };
 let hintGiven = false;
@@ -72,16 +73,16 @@ function closePlayer() {
   player.chart = player.data = player.returnFocus = null;
 }
 
-// Start exploring a chart that the backend has read.
+// A chart the backend has read: a short introduction, then the tones, then the full
+// summary. The tones come early so the student hears the shape of the chart within
+// a few seconds.
 async function startPlayer(data, warning = "") {
   player.data = data;
   player.warning = warning;
   player.series = data.chart.series.length > 1 ? ALL : 0;
   player.point = -1;
-  const hint = hintGiven ? "" : ` ${HINT}`;
-  hintGiven = true;
-  const finished = await tell(`${warning}${data.summary}${hint}`);
-  // Play it once the summary is done, unless the student did something else first.
+  player.summaryNext = true;
+  const finished = await tell(warning + data.intro);
   if (finished && player.data === data) playChart();
 }
 
@@ -89,13 +90,25 @@ async function playChart() {
   const { data } = player;
   if (!data) return;
   hush(); // talking over the tones would hide them
-  if (!(await soundReady())) {
-    tell("Press Space to hear the chart.");
-    return;
-  }
+  const allowed = await soundReady();
   if (player.data !== data) return; // closed while we waited
-  const everything = data.chart.series.map((_, i) => i);
-  playSeries(data.chart, player.series === ALL ? everything : [player.series]);
+  if (allowed) {
+    const everything = data.chart.series.map((_, i) => i);
+    const selected = player.series === ALL ? everything : [player.series];
+    const finished = await playSeries(data.chart, selected);
+    if (!finished || player.data !== data) return;
+  }
+  // The first time through, the summary follows by itself.
+  if (player.summaryNext) tellSummary();
+  else if (!allowed) tell("Your browser is blocking sound. Press Space to try again.");
+}
+
+function tellSummary() {
+  player.summaryNext = false;
+  const { intro, summary } = player.data;
+  const hint = hintGiven ? "" : ` ${HINT}`;
+  hintGiven = true;
+  tell(summary.slice(intro.length).trim() + hint);
 }
 
 function playOrPause() {
@@ -193,5 +206,8 @@ panel.addEventListener("keydown", (event) => {
   if (!action) return;
   event.preventDefault(); // stops Space and the arrows from scrolling the page
   event.stopPropagation(); // keeps the page's own shortcuts out of it
+  // Space only skips ahead to the tones. Any other key means the student is
+  // exploring, so don't interrupt them with the summary later.
+  if (event.key !== " ") player.summaryNext = false;
   action();
 });

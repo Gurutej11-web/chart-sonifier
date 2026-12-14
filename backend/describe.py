@@ -329,8 +329,12 @@ def describe_series(chart: ChartData, stats: SeriesStats) -> str:
     return " ".join(parts)
 
 
-def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
-    """The paragraph that gets read aloud."""
+def introduce(chart: ChartData) -> str:
+    """What kind of chart it is, read aloud before the tones play.
+
+    Says so first if the chart was hard to read, so nobody trusts the tones more
+    than they should.
+    """
     title = chart.title.rstrip(".")
     opening = TYPE_NAMES[chart.chart_type] + (f" titled {title}" if title else "")
 
@@ -341,10 +345,13 @@ def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
         labels.append(f"{chart.y_label} up the side")
     if labels and chart.chart_type != "pie":
         opening += f", with {join(labels)}"
-    parts = [opening + "."]
+    opening += "."
+    return f"{LOW_CONFIDENCE} {opening}" if chart.confidence == "low" else opening
 
-    if chart.confidence == "low":
-        parts.insert(0, LOW_CONFIDENCE)
+
+def summarize(chart: ChartData, stats: list[SeriesStats]) -> str:
+    """The whole description. It always starts with the introduction."""
+    parts = [introduce(chart)]
 
     if len(stats) == 1:
         parts.append(describe_series(chart, stats[0]))

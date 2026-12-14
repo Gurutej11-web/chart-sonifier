@@ -10,7 +10,7 @@ Built solo for LaunchHacks V (December 2026). **Work in progress.**
 1. The extension finds a chart on the page and sends the image to a small Python backend.
 2. A vision model reads the values off the image. That is the AI's only job.
 3. Our own code works out the high, low, change and trend, and writes the summary.
-4. The extension speaks the summary and plays the data as rising and falling tones.
+4. The extension plays the data as rising and falling tones, then speaks the summary.
 
 ## Backend setup
 
@@ -55,7 +55,7 @@ There are three ways to listen to a chart:
 - Press **Alt+Shift+C** (Option+Shift+C on a Mac) for the focused or largest chart
 - Right-click it and choose **Listen to this chart**
 
-The chart player opens, reads a summary, then plays the chart. Higher notes are higher
+The chart player opens and says what the chart is, plays it, then reads a full summary. Higher notes are higher
 values, and the sound moves from your left ear to your right ear, so use headphones.
 
 | Key | What it does |
