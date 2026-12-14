@@ -1,0 +1,136 @@
+"""Tests extraction with a pretend Gemini, so they're free and need no key."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+import extract
+from extract import (
+    BadImage,
+    ExtractError,
+    ImageTooBig,
+    NotAChart,
+    NotConfigured,
+    ServiceBusy,
+    extract_chart,
+)
+
+CHARTS = Path(__file__).parents[2] / "test_charts"
+PNG = (CHARTS / "line_temperature.png").read_bytes()
+ANSWER = json.loads((CHARTS / "line_temperature.json").read_text(encoding="utf-8"))
+GOOD = {"is_chart": True, "chart": ANSWER}
+
+
+@pytest.fixture(autouse=True)
+def fake_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "test-model")
+
+
+def gemini_says(reply):
+    text = reply if isinstance(reply, str) else json.dumps(reply)
+    return httpx.Response(
+        200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]}
+    )
+
+
+def run(*responses, image=PNG):
+    """Extract a chart while Gemini gives these responses in turn."""
+    waiting = list(responses)
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        response = waiting.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    async def go():
+        transport = httpx.MockTransport(handle)
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await extract_chart(image, client)
+
+    try:
+        return asyncio.run(go()), requests
+    except ExtractError as error:
+        error.requests = requests
+        raise
+
+
+def test_good_answer_becomes_chart_data():
+    chart, requests = run(gemini_says(GOOD))
+    assert chart.title == "Monthly temperature in Austin"
+    assert len(chart.series[0].points) == 12
+    assert len(requests) == 1
+
+
+def test_request_has_the_image_key_and_schema():
+    _, [request] = run(gemini_says(GOOD))
+    body = json.loads(request.content)
+    image_part = body["contents"][0]["parts"][0]["inlineData"]
+    assert image_part["mimeType"] == "image/png"
+    assert request.headers["x-goog-api-key"] == "test-key"
+    assert "test-key" not in str(request.url)
+    assert "is_chart" in json.dumps(body["generationConfig"]["responseJsonSchema"])
+
+
+def test_bad_answer_is_retried_with_the_reason():
+    bad = json.loads(json.dumps(GOOD))
+    bad["chart"]["series"][0]["points"][0]["y"] = "sixty two"
+    chart, requests = run(gemini_says(bad), gemini_says(GOOD))
+    assert chart.series[0].points[0].y == 62
+    retry_prompt = json.loads(requests[1].content)["contents"][0]["parts"][1]["text"]
+    assert "rejected" in retry_prompt
+    assert "points.0.y" in retry_prompt
+
+
+def test_gives_up_after_two_bad_answers():
+    with pytest.raises(ExtractError) as caught:
+        run(gemini_says("not json"), gemini_says("{}"))
+    assert str(caught.value) == "Couldn't read this chart."
+    assert len(caught.value.requests) == 2
+
+
+def test_blocked_answer_is_retried():
+    chart, requests = run(httpx.Response(200, json={"candidates": []}), gemini_says(GOOD))
+    assert chart and len(requests) == 2
+
+
+def test_not_a_chart():
+    with pytest.raises(NotAChart) as caught:
+        run(gemini_says({"is_chart": False, "chart": None}))
+    assert len(caught.value.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "response, error",
+    [
+        (httpx.Response(429), ServiceBusy),
+        (httpx.Response(503), ServiceBusy),
+        (httpx.ConnectError("offline"), ServiceBusy),
+        (httpx.Response(403), NotConfigured),
+        (httpx.Response(400, text='{"reason": "API_KEY_INVALID"}'), NotConfigured),
+        (httpx.Response(404), ExtractError),
+    ],
+)
+def test_service_problems(response, error):
+    with pytest.raises(error):
+        run(response)
+
+
+def test_missing_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    with pytest.raises(NotConfigured):
+        run()
+
+
+def test_bad_images_never_reach_gemini(monkeypatch):
+    with pytest.raises(BadImage):
+        run(image=b"<svg></svg>")
+    monkeypatch.setattr(extract, "MAX_IMAGE_BYTES", 10)
+    with pytest.raises(ImageTooBig):
+        run()
