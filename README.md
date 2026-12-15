@@ -175,10 +175,14 @@ python questions/check_questions.py       # see how the question answering does 
 | `training/` | Makes the training pictures and trains the classifier |
 | `demo/`, `test_charts/` | A practice page and sample charts |
 
-## AI assistance
+## How I made it
 
-This project was built with help from Claude, an AI coding assistant, which wrote code
-under my direction. The running app uses Google's Gemini to read values from chart images.
+I came up with Chart Sonifier and built it on my own: I decided what it should do, how it
+should sound, and how a blind student would use it with only a keyboard, then tested it on
+real websites and fixed what didn't work.
+
+I used a few tools along the way: Claude helped me write and debug code, Adaption made
+the practice questions, and the app uses Google's Gemini to read values from chart images.
 
 ## License
 
