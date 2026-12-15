@@ -65,6 +65,17 @@
   outline: 3px solid #fca311;
 }
 
+.chart-sonifier-panel.chart-sonifier-panel strong {
+  all: unset;
+  display: block;
+  margin-bottom: 6px;
+  color: #fca311;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .chart-sonifier-panel.chart-sonifier-panel p {
   all: unset;
   display: block;

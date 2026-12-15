@@ -15,13 +15,18 @@ panel.hidden = true;
 panel.tabIndex = -1;
 markEnglish(panel);
 panel.setAttribute("role", "application");
+// A visible name, so a teacher or helper looking at the screen knows what this is.
+// Screen readers already hear it in the panel's label, so they skip this copy.
+const panelName = document.createElement("strong");
+panelName.textContent = "Chart Sonifier";
+panelName.setAttribute("aria-hidden", "true");
 const panelText = document.createElement("p");
 const closeButton = document.createElement("button");
 closeButton.type = "button";
 closeButton.textContent = "Close";
 closeButton.setAttribute("aria-label", "Close chart player");
 closeButton.addEventListener("click", closePlayer);
-panel.append(panelText, closeButton);
+panel.append(panelName, panelText, closeButton);
 document.body.append(panel);
 
 // On a chart with several series, this means "all of them, one after another".

@@ -91,6 +91,7 @@ button {
 }
 
 table {
+  min-width: 28rem; /* room for the caption, so it doesn't wrap early */
   border-collapse: collapse;
 }
 
