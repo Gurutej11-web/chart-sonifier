@@ -42,11 +42,11 @@ flowchart LR
    answer has to fit a strict format, or it's rejected.
 4. Plain Python code works out the summary and answers questions. Every number comes from
    the chart's data, so nothing can be made up after the reading.
-5. The extension turns the data into sound with the Web Audio API, and speaks through the
-   student's own screen reader.
+5. The extension turns the data into sound with the Web Audio API, and speaks with the
+   browser's voice or the student's own screen reader.
 
 **Built with:** JavaScript, Chrome Manifest V3, Web Audio API, Web Speech API, ARIA live
-regions, Python, FastAPI, Pydantic, Gemini API, PyTorch, NumPy, matplotlib, Render.
+regions, Python, FastAPI, Pydantic, Gemini API, PyTorch, NumPy, matplotlib, Render, Adaption.
 
 ## Try it
 
@@ -141,8 +141,9 @@ type. See [questions/README.md](questions/README.md) for how it did.
 - A free Gemini key only allows a few charts a day (20 on the main model when I tested it).
   Two backup models take over after that, and the last one always comes with a spoken
   warning, because it misread a crowded chart in my tests.
-- The first three charts on the demo page use Gemini readings that were saved earlier, so
-  trying them doesn't use up the limit. Every other chart is read live.
+- Three of the five charts on the practice page (the two pictures and the last one) use
+  Gemini readings that were saved earlier, so trying them doesn't use up the limit. Every
+  other chart is read live.
 - Pie charts play as separate notes, one per slice. Maps and diagrams aren't supported.
 
 ## Put the backend online
