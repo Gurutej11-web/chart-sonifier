@@ -112,11 +112,16 @@ highest point and a dull tick marks the lowest. Each line has its own instrument
 | Part of the chart | "What happened after 2020?", "Average from May to August" |
 | A limit | "Which months were above 90?" |
 | Change | "When did it drop the fastest?", "Did coal fall every year?" |
-| Two lines | "When did solar pass coal?", "Which plant grew the most?" |
+| Two lines | "When did solar pass coal?", "Which days was Lab B hotter?" |
+| Order | "Rank them from most to least" |
+| Two at once | "What was it in 2020, and why did it drop?" |
 
 It looks for words it knows, so it won't understand everything. When it doesn't, it says so
 instead of guessing. It also won't say *why* something happened, because a chart can't tell
 you that.
+
+I tested it on 1,000 practice questions made with Adaption, written the way students
+type. See [questions/README.md](questions/README.md) for how it did.
 
 ## Privacy
 
