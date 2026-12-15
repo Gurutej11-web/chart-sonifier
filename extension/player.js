@@ -97,8 +97,15 @@ async function startPlayer(data, warning = "") {
   player.series = data.chart.series.length > 1 ? ALL : 0;
   player.point = -1;
   player.summaryNext = true;
-  const finished = await tell(warning + data.intro);
+  const finished = await tell(voiceHint() + warning + data.intro);
   if (finished && player.data === data) playChart();
+}
+
+// The first chart ever, in the browser's voice: tell screen reader users how to switch.
+function voiceHint() {
+  if (settings.voiceHintGiven || !settings.useBrowserVoice) return "";
+  saveSetting("voiceHintGiven", true);
+  return "If you use a screen reader, press V to hear me in its voice. ";
 }
 
 async function playChart() {

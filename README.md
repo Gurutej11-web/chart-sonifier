@@ -56,8 +56,8 @@ regions, Python, FastAPI, Pydantic, Gemini API, PyTorch, NumPy, matplotlib, Rend
 4. Open the practice page, https://chart-sonifier.onrender.com/demo/, and put your
    headphones on. Or try any website with charts.
 
-**No screen reader?** Click the extension's icon and change **Voice** to **Browser voice**,
-or you won't hear any speech.
+**Use a screen reader?** Press **V** while a chart is open, or change **Voice** in the
+extension's popup, to hear it in your screen reader's voice instead of the browser's.
 
 The backend is on a free server that sleeps when nobody uses it. If the first chart takes
 about a minute, that's the server waking up.

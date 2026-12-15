@@ -1,8 +1,9 @@
 // Says things out loud, in one of two ways:
+//   - With the browser's built-in voice. This is the default, so anyone trying it
+//     hears words without setting anything up.
 //   - Through the student's own screen reader, by putting text in a "live region"
-//     that screen readers watch. This is the default, so they hear the voice and
-//     speed they're used to.
-//   - With the browser's built-in voice, for anyone without a screen reader.
+//     that screen readers watch, so they hear the voice and speed they're used to.
+//     Pressing V switches to this.
 
 const liveRegion = document.createElement("div");
 liveRegion.className = "chart-sonifier-live";

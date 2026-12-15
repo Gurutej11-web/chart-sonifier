@@ -4,8 +4,11 @@
 const DEFAULT_SETTINGS = {
   speed: 1, // how fast charts play: 2 is twice as fast
   pitchRange: "normal",
-  useBrowserVoice: false,
+  // The browser's voice is the default, so someone trying it without a screen reader
+  // hears words straight away. Screen reader users are told to press V, once.
+  useBrowserVoice: true,
   voiceSpeed: 1, // for the browser's voice only. Screen readers have their own.
+  voiceHintGiven: false,
   shortSummary: false,
   server: "https://chart-sonifier.onrender.com",
 };
