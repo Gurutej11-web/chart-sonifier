@@ -156,6 +156,8 @@ takes about a minute, and the extension keeps saying "Still reading" while it wa
 pip install -r backend/requirements-dev.txt
 pytest backend                            # run the tests
 python backend/extract.py test_charts     # score Gemini on the sample charts
+python questions/make_questions.py        # invent practice questions with Adaption
+python questions/check_questions.py       # see how the question answering does on them
 ```
 
 | Folder | What's in it |
