@@ -139,3 +139,10 @@ def test_places_sound_natural(x, label, spoken):
 def test_tied_highs_are_all_named():
     text = summary_of({"": [("Jan", 9), ("Feb", 1), ("Mar", 9)]})
     assert "highest value is 9 in Jan and Mar" in text
+
+
+def test_small_m_is_meters_but_dollar_m_is_millions():
+    assert say_value(120, "m") == "120 meters"
+    assert say_value(1, "m") == "1 meter"
+    assert say_value(5, "M") == "5 million"
+    assert say_value(5, "$m") == "5 million dollars"

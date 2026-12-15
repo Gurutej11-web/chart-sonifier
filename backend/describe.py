@@ -172,6 +172,7 @@ UNIT_WORDS = {
     "°c": ("degree Celsius", "degrees Celsius"),
     "°": ("degree", "degrees"),
     "‰": ("per thousand", "per thousand"),
+    "in": ("inch", "inches"),
 }
 # A percent change of a temperature or of a percentage confuses people
 # ("up 3 percent" from 62 to 64 degrees), so speak the plain difference.
@@ -231,6 +232,8 @@ def say_value(value: float, unit: str) -> str:
             if not rest:
                 return f"{number} {names[0] if value == 1 else names[1]}"
 
+    if unit == "m":  # a small m is meters; a capital M or "$m" is millions
+        return f"{number} {'meter' if value == 1 else 'meters'}"
     if unit.lower() in UNIT_WORDS:
         one, many = UNIT_WORDS[unit.lower()]
         return f"{number} {one if value == 1 else many}"

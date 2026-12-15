@@ -120,3 +120,84 @@ def test_hard_to_read_charts_say_so():
 )
 def test_tidy(spoken, plain):
     assert tidy(spoken) == plain
+
+
+def two_series(name_a, a, name_b, b, unit="", chart_type="line"):
+    series = [
+        {"name": name, "points": [{"x": x, "y": y} for x, y in points]}
+        for name, points in ((name_a, a), (name_b, b))
+    ]
+    data = {"chart_type": chart_type, "confidence": "high", "series": series, "y_unit": unit}
+    return ChartData.model_validate(data)
+
+
+LABS = two_series(
+    "Lab A", [("Mon", 68), ("Tue", 72), ("Thu", 71), ("Fri", 69)],
+    "Lab B", [("Mon", 65), ("Tue", 67), ("Thu", 74), ("Fri", 72)], unit="°F",
+)  # fmt: skip
+NAIROBI = two_series(
+    "Nairobi", [(2019, 60), (2020, 65), (2021, 70)], "Mombasa", [(2019, 55), (2020, 58), (2021, 62)], "%"
+)
+GRADES = chart_of([("A", 12), ("B", 25), ("C", 30), ("D", 20), ("F", 13)], y_unit="%")
+FRUIT = chart_of([("Apple", 100), ("Banana", 150), ("Orange", 80)])
+GROUPS = two_series(
+    "Irish", [(1840, 47), (1860, 32)], "Germans", [(1840, 35), (1860, 40)], "%", chart_type="bar"
+)
+
+
+# Questions from the practice set that Adaption made (see questions/README.md).
+@pytest.mark.parametrize(
+    "chart, question, answer",
+    [
+        # Two questions in one
+        (FRUIT, "whats the total for apple and why is banana so high?",
+         "100 for Apple. The chart can't say why, or what comes next."),
+        (FRUIT, "y did banana sell more?", NO_REASONS),
+        (FRUIT, "which sold most? also which sold least?",
+         "The highest value is 150 for Banana. The lowest value is 80 for Orange."),
+        # Ranking
+        (FRUIT, "rank the fruits from most to least sales.", "Highest first: Banana, 150; Apple, 100; Orange, 80."),
+        (FRUIT, "put them in order from least to most", "Lowest first: Orange, 80; Apple, 100; Banana, 150."),
+        (GROUPS, "rank the three groups by size in 1860",
+         "In 1860, highest first: Germans, 40 percent; Irish, 32 percent."),
+        # Plural and short names
+        (GRADES, "is the percent of Ds bigger than the percent of Fs?",
+         "D is 20 percent and F is 13 percent, so D is higher by 7 percentage points."),
+        (GROUPS, "when did german immigrants pass the irish?", "Germans passes Irish between 1840 and 1860."),
+        (LABS, "wich day was lab b hotter than lab a?", "Lab B is higher than Lab A at Thu and Fri."),
+        (LABS, "when was lab a colder than b?", "Lab A is lower than Lab B at Thu and Fri."),
+        (LABS, "how much hotter was lab a than b on tuesday",
+         "On Tue, Lab A is 72 degrees Fahrenheit and Lab B is 67 degrees Fahrenheit, so Lab A is higher by 5 degrees Fahrenheit."),
+        # A number that is a value, not a place
+        (NAIROBI, "when did nairobi hit 70 percent?", "It's 70 percent in 2021."),
+        (chart_of([(1, 2), (2, 3), (3, 4), (4, 5)], x_label="Day"), "total distance run in 4 days?", "The total is 14."),
+        # Change between two places
+        (chart_of([("20C", 6), ("100C", 7.7), ("313C", 12)], y_unit="J"),
+         "how much did it go up from 20C to 313C, like 4 times?",
+         "It goes from 6 J for 20C to 12 J for 313C, up 6 J. That's 2 times as much."),
+        (FRUIT, "what do apple and orange add up to in total?", "Together, Apple and Orange add up to 180."),
+    ],
+)  # fmt: skip
+def test_practice_set_questions(chart, question, answer):
+    assert answer_question(chart, question) == answer
+
+
+SPORTS = two_series("Male", [(1990, 43.2), (2000, 45.7), (2009, 46.0)], "Female", [(1990, 27.9), (2000, 30.1), (2009, 34.0)], "%")
+
+
+@pytest.mark.parametrize(
+    "chart, question, answer",
+    [
+        (SPORTS, "whens the biggest gap between boys and girls?",
+         "The biggest gap is 15.6 percentage points, in 2000: Male is 45.7 percent and Female is 30.1 percent."),
+        (LABS, "do the lines cross at any point or is lab A always hotter?",
+         "Lab B passes Lab A between Tue and Thu."),
+        (chart_of([("Jun", 80), ("Jul", 120)], y_unit="$"), "what month was the cheapest?",
+         "The lowest value is 80 dollars in Jun."),
+        (chart_of([(20, 80), (30, 60)], x_label="Temp", y_unit="%"), "what is the humidity when it is 30 degrees?",
+         "60 percent at Temp 30."),
+        (FRUIT, "what will apple sell next year? and why?", NO_REASONS),
+    ],
+)  # fmt: skip
+def test_more_practice_set_questions(chart, question, answer):
+    assert answer_question(chart, question) == answer

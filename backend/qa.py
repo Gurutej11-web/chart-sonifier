@@ -33,6 +33,11 @@ HELP = (
     " average is, or what happened after a certain point."
 )
 NO_REASONS = "I can only tell you what's in the chart, not why it happened or what comes next."
+NOT_IN_ORDER = "This chart's points aren't in a time order, so it doesn't rise or fall."
+NO_REASON_PART = "The chart can't say why, or what comes next."
+# "y did it drop" is "why", but "x and y" isn't.
+SHORT_WHY = r"\by(?= (?:did|does|do|is|are|was|were|would|cant|can't|doesnt|dont|don't|r)\b)"
+REASONS = r"^wy\b|^" + SHORT_WHY + r"|\b(why|predict\w*|forecast\w*|will|cause\w*|should|prove\w*)\b"
 MOST_LISTED = 6  # more than this is too much to listen to
 
 MONTHS = (
@@ -58,8 +63,8 @@ ORDINALS = {"second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4}
 SCALES = {"thousand": 1e3, "k": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12}
 
 NUMBER = r"(-?\d+(?:\.\d+)?)"
-HIGH = r"\b(high|higher|highest|max|maximum|peak|peaks|peaked|most|largest|biggest|greatest|best|top|tallest|hottest|warmest)\b|\bhow (hot|warm|high|tall|big|large)\b.*\bget"
-LOW = r"\b(low|lower|lowest|min|minimum|least|smallest|fewest|bottom|worst|shortest|coldest|coolest)\b|\bhow (cold|low|small|short)\b.*\bget"
+HIGH = r"\b(high|higher|highest|max|maximum|peak|peaks|peaked|most|largest|biggest|greatest|best|top|tallest|hottest|warmest|priciest)\b|\bmost expensive\b|\bhow (hot|warm|high|tall|big|large)\b.*\bget"
+LOW = r"\b(low|lower|lowest|min|minimum|least|smallest|fewest|bottom|worst|shortest|coldest|coolest|cheapest)\b|\bhow (cold|low|small|short)\b.*\bget"
 UP = r"\b(increas\w*|grow|grows|grew|growth|rise|rises|rose|rising|gain\w*|climb\w*|jump\w*|go up|goes up|went up|going up)\b"
 DOWN = r"\b(dip|dips|dipped|decreas\w*|declin\w*|drop\w*|fall|falls|fell|falling|shrink|shrank|lose|lost|go down|goes down|went down|going down)\b"
 ABOVE = r"\b(?:above|over|more than|higher than|greater than|bigger than|at least|exceed\w*)"
@@ -68,6 +73,9 @@ DIFFERENCE = r"\b(compar\w*|differen\w*|than|versus|vs|gap)\b"
 CROSS = r"\b(beat|beats|pass|passes|passed|overtake|overtakes|overtook|cross|crosses|crossed|meet|surpass\w*|catch up|caught up)\b"
 EXTREMES = "top|bottom|highest|lowest|biggest|smallest|largest|best|worst|most|least"
 # "taller", "warmer", "better": comparing without naming a place
+RANKING = r"\b(rank|ranked|ranking|order|sort|sorted)\b|\bfrom (most|largest|highest|biggest|greatest|least|smallest|lowest|fewest) to\b"
+SUPERLATIVE = r"\b(highest|most|max|maximum|peak|largest|biggest|greatest|best|top|tallest|hottest|warmest)\b"
+LOWER_WORDS = r"\b(lower|shorter|smaller|worse|colder|cooler|slower|less|fewer|behind)\b"
 COMPARING = r"\b(higher|lower|taller|shorter|bigger|smaller|larger|greater|longer|better|worse|warmer|hotter|colder|cooler|faster|slower|more|less|fewer|ahead)\b"
 
 
@@ -86,6 +94,9 @@ def has(pattern: str, text: str) -> bool:
 def tidy(text: str) -> str:
     """Put text in one plain form, so the question and the labels can be compared."""
     text = text.lower().replace("’", "'").replace("−", "-")
+    text = re.sub(r"\b(wich|whch|wihch|whic)\b", "which", text)  # common typos
+    text = re.sub(r"\b(wat|wht|whta)\b", "what", text)
+    text = re.sub(r"\bwhn\b", "when", text)
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)  # 42,000 -> 42000
     text = re.sub(r"[$€£]", "", text)
     text = re.sub(r"[^\w\s.'-]|(?<!\d)\.|\.(?!\d)|(?<=\w)-(?=\w)", " ", text)
@@ -112,13 +123,18 @@ def find_name(name: str, question: str, original: str) -> Optional[re.Match]:
     if not name_tidy:
         return None
     # A label like "A" is also an everyday word, so it has to be a capital letter.
-    if len(name) == 1 and name.isalpha() and not re.search(rf"(?<=\s){name.upper()}\b", original):
+    if len(name) == 1 and name.isalpha() and not re.search(rf"(?<=\s){name.upper()}s?\b", original):
         return None
+    # "weekdays" finds "Weekday", and "german" finds "Germans".
+    base = name_tidy[:-1] if len(name_tidy) > 3 and name_tidy.endswith("s") else name_tidy
+    plural = r"(?:s|es)?"
     before = ""
     if name_tidy == "may" and not re.search(r"(?<=\w )May\b|^\W*[Mm]ay\W*$", original):
         # "What may it be?" isn't about May, but "in may" is.
         before = r"(?<=\bin )|(?<=\bto )|(?<=\bfor )|(?<=\band )|(?<=\bfrom )|(?<=\bafter )|(?<=\bsince )|(?<=\bbefore )"
-    return re.search(rf"(?:{before})(?<![\w.]){re.escape(name_tidy)}(?![\w]|\.\d)", question)
+    if name_tidy == "may" or base[-1:].isdigit():
+        plural = ""
+    return re.search(rf"(?:{before})(?<![\w.]){re.escape(base)}{plural}(?![\w]|\.\d)", question)
 
 
 def find_places(chart: ChartData, question: str, original: str) -> list[Place]:
@@ -134,14 +150,48 @@ def find_places(chart: ChartData, question: str, original: str) -> list[Place]:
 
     if not any(isinstance(x, str) for x in xs):
         for match in re.finditer(rf"(?<![\w.]){NUMBER}(?!\w)", question):
+            if is_value_not_place(question, match, chart.x_label):
+                continue
             number = float(match[1])
             same = [x for x in xs if x == number]
             places.append(Place(same[0] if same else number, *match.span()))
     return sorted(places, key=lambda place: place.start)
 
 
+def is_value_not_place(question: str, match: re.Match, x_label: str = "") -> bool:
+    """ "hit 70 percent" is a value, and "in 4 days" is how many, not day 4."""
+    before, after = question[: match.start()], question[match.end() :]
+    if has(r"\b(hit|hits|reach|reached|reaches|get to|got to|go over|went over)\s*$", before):
+        return True
+    if has(r"^\s*(percent|%)", after) and not has(r"%|percent", x_label.lower()):
+        return True
+    return has(r"\b(in|over|across|these|those|all|the)\s*$", before) and has(
+        r"^\s*(days|weeks|months|years|hours|minutes|seconds|games|trials)\b", after
+    )
+
+
 def find_series(chart: ChartData, question: str, original: str) -> list[int]:
-    return [i for i, s in enumerate(chart.series) if find_name(s.name, question, original)]
+    """The series the question names, in the order it names them."""
+    found = {}
+    for i, s in enumerate(chart.series):
+        match = find_name(s.name, question, original)
+        if not match:
+            match = find_short_name(chart, s.name, question, original)
+        if match:
+            found[i] = match.start()
+    return sorted(found, key=found.get)
+
+
+def find_short_name(chart: ChartData, name: str, question: str, original: str) -> Optional[re.Match]:
+    """ "room a and b": the b means "Room B" when the other series is "Room A"."""
+    words = name.split()
+    others = [s.name.split() for s in chart.series if s.name != name]
+    if len(words) < 2 or not any(o[:-1] == words[:-1] for o in others):
+        return None
+    last = tidy(words[-1])
+    if len(last) == 1 and re.search(rf"(?<![\w']){last.upper()}\b", original):
+        return re.search(rf"\b({re.escape(last)})\b", question)  # "A or B" in capitals
+    return re.search(rf"\b(?:and|than|vs|or|to|with) ({re.escape(last)})\b", question)
 
 
 def missing_time(chart: ChartData, original: str) -> Optional[str]:
@@ -384,6 +434,64 @@ def say_difference(chart: ChartData, name_a: str, a: float, name_b: str, b: floa
     )
 
 
+def say_order(chart: ChartData, values: list[tuple[str, float]], highest: bool) -> str:
+    """ "Rank them": every value, biggest first (or smallest first if asked)."""
+    ranked = sorted(values, key=lambda v: v[1], reverse=highest)
+    listed = [f"{name}, {say_value(y, chart.y_unit)}" for name, y in ranked[:MOST_LISTED]]
+    if len(ranked) > MOST_LISTED:
+        listed.append(f"then {len(ranked) - MOST_LISTED} more")
+    word = "Highest" if highest else "Lowest"
+    return f"{word} first: {'; '.join(listed)}."
+
+
+def say_change(chart: ChartData, s: Series, start: XValue, end: XValue, times: bool) -> Optional[str]:
+    """ "How much did it go up from 2010 to 2020?" """
+    by_x = {p.x: p.y for p in s.points}
+    if start not in by_x or end not in by_x:
+        return None
+    a, b = by_x[start], by_x[end]
+    if a == b:
+        return f"It's {say_value(a, chart.y_unit)} at both {say_x(start)} and {say_x(end)}, no change."
+    word = "up" if b > a else "down"
+    answer = (
+        f"It goes from {say_value(a, chart.y_unit)} {say_place(start, chart.x_label)}"
+        f" to {say_value(b, chart.y_unit)} {say_place(end, chart.x_label)}, {word} {difference(chart, b - a)}."
+    )
+    if times and a > 0 and b > 0:
+        answer += f" That's {say_number(round(max(a, b) / min(a, b), 1))} times as {'much' if b > a else 'little'}."
+    return answer
+
+
+def say_biggest_gap(chart: ChartData, a: Series, b: Series, biggest: bool) -> str:
+    """ "When is the gap between boys and girls the biggest?" """
+    other = {p.x: p.y for p in b.points}
+    shared = [p for p in a.points if p.x in other]
+    if not shared:
+        return "Those two never have a value at the same place."
+    pick = max if biggest else min
+    p = pick(shared, key=lambda p: abs(p.y - other[p.x]))
+    return (
+        f"The {'biggest' if biggest else 'smallest'} gap is {difference(chart, p.y - other[p.x])},"
+        f" {say_place(p.x, chart.x_label)}: {a.name} is {say_value(p.y, chart.y_unit)}"
+        f" and {b.name} is {say_value(other[p.x], chart.y_unit)}."
+    )
+
+
+def say_when_beats(chart: ChartData, a: Series, b: Series, direction: int) -> str:
+    """ "Which days was Lab B hotter than Lab A?" Direction 1 for higher, -1 for lower."""
+    other = {p.x: p.y for p in b.points}
+    shared = [p for p in a.points if p.x in other]
+    found = [say_x(p.x) for p in shared if (p.y - other[p.x]) * direction > 0]
+    word = "higher" if direction > 0 else "lower"
+    if not found:
+        return f"Never. {a.name} is never {word} than {b.name} on this chart."
+    if len(found) == len(shared):
+        return f"Every time. {a.name} is {word} than {b.name} at all {len(shared)} points."
+    if len(found) > MOST_LISTED:
+        found = [*found[:MOST_LISTED], f"{len(found) - MOST_LISTED} more"]
+    return f"{a.name} is {word} than {b.name} at {join(found)}."
+
+
 def capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
@@ -425,8 +533,30 @@ def answer_question(chart: ChartData, question: str, selected: Optional[int] = N
 
     selected is the series the student is on, for a question that doesn't name one.
     """
+    # "What was it in 2020, and why did it drop?" is two questions. Answer each part.
+    parts = [p for p in re.split(SECOND_QUESTION, question) if p and p.strip(" ?.,")]
+    if len(parts) > 1:
+        answers = [answer_one(chart, p, selected) for p in parts]
+        if all(a in (NO_REASONS, HELP) for a in answers):
+            return NO_REASONS if NO_REASONS in answers else HELP
+        unhelpful = (HELP, NOT_IN_ORDER)
+        said = [NO_REASON_PART if a == NO_REASONS else a for a in answers if a not in unhelpful]
+        said = list(dict.fromkeys(said))  # the same answer twice says nothing new
+        if chart.confidence == "low":
+            said = [a.replace(f" {LOW_CONFIDENCE}", "") for a in said] + [LOW_CONFIDENCE]
+        return " ".join(said)
+    return answer_one(chart, question, selected)
+
+
+# A new question starts after a question mark, or at "and why", "also why".
+SECOND_QUESTION = (
+    r"\?+\s*|[,;]?\s+\b(?:and|also|but|plus|so)\s+(?=(?:also |then |can (?:u|you) tell me |do (?:u|you) know )?(?:why\b|" + SHORT_WHY + "))"
+)
+
+
+def answer_one(chart: ChartData, question: str, selected: Optional[int] = None) -> str:
     words = tidy(question)
-    if has(r"\b(why|predict\w*|forecast\w*|will|cause\w*|should)\b", words):
+    if has(REASONS, words):
         return NO_REASONS
     if has(r"\b(title|axis|axes|what (kind|type))\b|\babout$", words):
         return introduce(chart)
@@ -479,6 +609,25 @@ def find_answer(
         question = re.sub(rf"\b{re.escape(tidy(chart.series[i].name))}\b", "", question)
 
     # Step 2: what does it want to know?
+    if has(RANKING, question) and not limit:
+        highest = not has(r"\bfrom (least|smallest|lowest|fewest)\b|\b(lowest|smallest|least) first\b", question)
+        if places and len(series) > 1:
+            for x in (place.x for place in places):
+                values = [(s.name, p.y) for s in series for p in s.points if p.x == x]
+                if values:
+                    break
+            if values:
+                order = say_order(chart, values, highest)
+                return f"{capital(say_place(x, chart.x_label))}, {order[0].lower()}{order[1:]}"
+        return for_each(series, lambda s: say_order(chart, [(say_x(p.x), p.y) for p in s.points], highest))
+    if part and len(places) == 2 and part[0] is not None and part[1] is not None:
+        if has(rf"{UP}|{DOWN}|\bchang\w*\b|\bhow much\b|\btimes\b", question):
+            times = has(r"\btimes\b", question)
+            answers = [say_change(chart, s, places[0].x, places[1].x, times) for s in series[:MOST_LISTED]]
+            if all(answers):
+                if len(series) == 1:
+                    return answers[0]
+                return " ".join(f"{s.name}: {a}" for s, a in zip(series, answers))
     if limit:
         if places and not part:
             wanted = [place.x for place in places]
@@ -492,7 +641,7 @@ def find_answer(
         or_equal = has(r"\bat (least|most)\b", tidy(original))
         return for_each(series, lambda s: say_limit(chart, s, limit, or_equal))
     if places and not part:
-        return answer_about_places(chart, series, places)
+        return answer_about_places(chart, series, places, question)
     if top and not has(rf"{UP}|{DOWN}", question):
         highest = not has(LOW, question)
         count = int(top[1] or top[2])
@@ -501,9 +650,16 @@ def find_answer(
     return answer_about_values(chart, series, question, is_part=bool(part), named=bool(named))
 
 
-def answer_about_places(chart: ChartData, series: list[Series], places: list[Place]) -> str:
+def answer_about_places(
+    chart: ChartData, series: list[Series], places: list[Place], question: str = ""
+) -> str:
     """ "What was it in March?", "Is July higher than May?" """
     xs = [place.x for place in places[:MOST_LISTED]]
+    if len(xs) >= 2 and len(series) == 1 and has(r"\b(total|sum|altogether|add up|combined)\b", question):
+        by_x = {p.x: p.y for p in series[0].points}
+        if all(x in by_x for x in xs):
+            total = say_value(sum(by_x[x] for x in xs), chart.y_unit)
+            return f"Together, {join([say_x(x) for x in xs])} add up to {total}."
     if len(xs) == 2 and len(series) == 1:
         by_x = {p.x: p.y for p in series[0].points}
         if all(x in by_x for x in xs):
@@ -535,8 +691,14 @@ def answer_about_values(
             return for_each(series, lambda s: f"The chart has {len(s.points)}.")
 
     ever_passes = has(r"\bever\b", question) and has(COMPARING, question)
+    if len(chart.series) == 2 and len(series) == 1 and named and has(CROSS, question):
+        series = chart.series  # "does Lab A ever cross?" means cross the other one
     if len(series) == 2 and (has(CROSS, question) or ever_passes):
         return say_crossings(chart, *series)
+    if len(series) == 2 and has(r"\b(gap|apart|difference)\b", question) and has(
+        r"\b(biggest|largest|greatest|most|widest|smallest|closest|least)\b", question
+    ):
+        return say_biggest_gap(chart, *series, not has(r"\b(smallest|closest|least)\b", question))
 
     if up != down and ordered and has(r"\b(every|each|always|steadily|constantly)\b", question):
         return for_each(series, lambda s: say_steady(chart, s.points, up - down))
@@ -559,6 +721,17 @@ def answer_about_values(
 
     # "Which plant is taller?" compares the two. "Which is highest?" is just below.
     comparing = has(DIFFERENCE, question) or has(COMPARING, question)
+    asks_when = has(r"\b(when|which|what) (day|days|year|years|month|months|week|weeks|time|times|hour|hours)\b|^when\b|\bwhen did\b", question)
+    if len(series) == 2 and named and has(COMPARING, question) and asks_when and not has(SUPERLATIVE, question):
+        return say_when_beats(chart, *series, -1 if has(LOWER_WORDS, question) else 1)
+    if len(series) == 2 and has(SUPERLATIVE, question) and has(r"\bthan\b", question):
+        tops = [max(s.points, key=lambda p: p.y) for s in series]
+        each = " ".join(f"{s.name}'s highest is {at(chart, p)}." for s, p in zip(series, tops))
+        a, b = (p.y for p in tops)
+        if a == b:
+            return f"{each} They're the same."
+        word = "higher" if a > b else "lower"
+        return f"{each} So {series[0].name}'s highest is {word} by {difference(chart, a - b)}."
     if len(series) == 2 and comparing and not (is_part and changing):
         a, b = series
         averages = [mean(p.y for p in s.points) for s in series]
@@ -584,7 +757,7 @@ def answer_about_values(
         return for_each(series, lambda s: f"It ends at {at(chart, s.points[-1])}.")
 
     if changing and not ordered:
-        return "This chart's points aren't in a time order, so it doesn't rise or fall."
+        return NOT_IN_ORDER
     overall = r"\b(trend|pattern|overall|happen\w*|going on|shape|summar\w*|describe)\b"
     if is_part or changing or has(overall, question):
         return describe(chart, series)
