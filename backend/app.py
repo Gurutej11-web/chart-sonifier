@@ -5,11 +5,13 @@ Then try it at http://localhost:8000/docs
 """
 
 import asyncio
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from classify import SURE, SURE_NOT_A_CHART, classify
@@ -167,6 +169,17 @@ async def read_chart(image: bytes, request: Request) -> ChartResponse:
         short_summary=summarize(chart, stats, short=True),
         spoken_points=spoken_points(chart),
     )
+
+
+# The practice page, so anyone can try the extension without setting anything up.
+ROOT = Path(__file__).parents[1]
+app.mount("/demo", StaticFiles(directory=ROOT / "demo", html=True), name="demo")
+app.mount("/test_charts", StaticFiles(directory=ROOT / "test_charts"), name="charts")
+
+
+@app.get("/", include_in_schema=False)
+async def home():
+    return RedirectResponse("/demo/")
 
 
 @app.get("/health")

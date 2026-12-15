@@ -65,7 +65,7 @@ async function showSettings() {
     $("server").setAttribute("aria-invalid", String(!valid));
     $("server-help").textContent = valid
       ? "Saved. Leave it empty to use the normal server."
-      : "That should look like http://localhost:8000";
+      : "That should look like https://chart-sonifier.onrender.com";
     if (valid) saveSetting("server", address || DEFAULT_SETTINGS.server);
   });
 }

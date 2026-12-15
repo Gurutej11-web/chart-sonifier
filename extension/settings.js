@@ -7,7 +7,7 @@ const DEFAULT_SETTINGS = {
   useBrowserVoice: false,
   voiceSpeed: 1, // for the browser's voice only. Screen readers have their own.
   shortSummary: false,
-  server: "http://localhost:8000",
+  server: "https://chart-sonifier.onrender.com",
 };
 
 const settings = { ...DEFAULT_SETTINGS };

@@ -50,7 +50,19 @@ regions, Python, FastAPI, Pydantic, Gemini API, PyTorch, NumPy, matplotlib, Rend
 
 ## Try it
 
-### 1. Start the backend
+1. Download this repo: **Code > Download ZIP** on GitHub, then unzip it.
+2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `extension` folder.
+4. Open the practice page, https://chart-sonifier.onrender.com/demo/, and put your
+   headphones on. Or try any website with charts.
+
+**No screen reader?** Click the extension's icon and change **Voice** to **Browser voice**,
+or you won't hear any speech.
+
+The backend is on a free server that sleeps when nobody uses it. If the first chart takes
+about a minute, that's the server waking up.
+
+### Run the backend yourself
 
 Needs Python 3.12 or newer and a free [Gemini API key](https://aistudio.google.com/apikey).
 
@@ -62,18 +74,8 @@ cp backend/.env.example backend/.env   # then add your Gemini key to this file
 uvicorn app:app --app-dir backend
 ```
 
-### 2. Install the extension
-
-1. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
-2. Click **Load unpacked** and choose the `extension` folder.
-
-### 3. Open the demo page
-
-In a second terminal, run `python3 -m http.server 8080`, then open
-http://localhost:8080/demo/ and put your headphones on.
-
-**No screen reader?** Click the extension's icon and change **Voice** to **Browser voice**,
-or you won't hear any speech.
+Then open the extension's popup, choose **For developers**, and enter
+`http://localhost:8000`. The practice page is at http://localhost:8000/demo/.
 
 ## Using it
 
@@ -145,7 +147,7 @@ you that.
 1. In the Render dashboard choose **New > Blueprint** and pick this repo.
 2. Paste your Gemini key when it asks for `GEMINI_API_KEY`.
 3. When it's live, open the extension's popup, then **For developers**, and enter the
-   server's address.
+   server's address. The extension uses mine by default.
 
 Free servers go to sleep after 15 minutes without visitors. The first chart after that
 takes about a minute, and the extension keeps saying "Still reading" while it waits.

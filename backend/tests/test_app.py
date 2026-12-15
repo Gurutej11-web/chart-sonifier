@@ -259,3 +259,11 @@ def test_sample_charts_use_saved_readings(gemini, monkeypatch):
     response = upload(copy.getvalue())
     assert response.json()["chart"]["title"] == CHART.title
     assert gemini.calls == []
+
+
+def test_demo_page_is_served():
+    assert client.get("/", follow_redirects=False).headers["location"] == "/demo/"
+    page = client.get("/demo/")
+    assert page.status_code == 200 and "practice worksheet" in page.text
+    assert client.get("/test_charts/bar_fundraiser.png").content == PNG
+    assert client.get("/test_charts/../backend/.env").status_code == 404
