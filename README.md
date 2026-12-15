@@ -179,3 +179,7 @@ python questions/check_questions.py       # see how the question answering does 
 
 This project was built with help from Claude, an AI coding assistant, which wrote code
 under my direction. The running app uses Google's Gemini to read values from chart images.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
