@@ -12,7 +12,7 @@ every point with the keyboard. The website doesn't have to do anything.
 
 Built solo for LaunchHacks V (December 2026).
 
-**▶ Watch the demo video:** https://youtu.be/OADnFSZeCS4 (9 minutes, with a full demo at 2:51)
+**▶ Watch the demo video:** https://youtu.be/hn_zpBA57Co (9 minutes, with a full demo at 2:51)
 
 **Try it:** https://chart-sonifier.onrender.com/demo/
 
