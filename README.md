@@ -12,6 +12,10 @@ every point with the keyboard. The website doesn't have to do anything.
 
 Built solo for LaunchHacks V (December 2026).
 
+**▶ Watch the demo video:** https://youtu.be/OADnFSZeCS4 (9 minutes, with a full demo at 2:51)
+
+**Try it:** https://chart-sonifier.onrender.com/demo/
+
 ## What it does
 
 - **Plays the chart.** Higher notes are higher values, and the sound moves from your left
